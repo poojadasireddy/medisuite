@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediSuite AI - Medical Coding Assistant</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-staff-snake"></i>
+                </div>
+                <h2>MediSuite <span class="accent-text">AI</span></h2>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-item active" id="nav-chat" onclick="showTab('chat')">
+                    <i class="fa-solid fa-comments"></i> AI Agent
+                </button>
+                <button class="nav-item" id="nav-dashboard" onclick="showTab('dashboard')">
+                    <i class="fa-solid fa-chart-line"></i> Dashboard
+                </button>
+                <button class="nav-item" id="nav-history" onclick="showTab('history')">
+                    <i class="fa-solid fa-database"></i> History
+                </button>
+
+                <div class="nav-divider"></div>
+
+                <button class="nav-item" id="new-chat-btn" onclick="window.location.reload()">
+                    <i class="fa-solid fa-plus"></i> New Case
+                </button>
+            </nav>
+
+            <div class="user-profile">
+                <div class="user-avatar">
+                    <i class="fa-solid fa-user-doctor"></i>
+                </div>
+                <div class="user-info">
+                    <p class="user-name">Medical Coder</p>
+                    <p class="user-status">Online</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="content-area">
+
+            <!-- Chat View -->
+            <div id="view-chat" class="view-section active">
+                <header class="chat-header">
+                    <div class="header-info">
+                        <h1>Medical Coding Assistant</h1>
+                        <p>ICD-10 & CPT-4 Coding • Claims Generation</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="icon-btn" title="Settings"><i class="fa-solid fa-gear"></i></button>
+                    </div>
+                </header>
+
+                <div class="messages-container" id="messages-container">
+                    <!-- Welcome Message -->
+                    <div class="message assistant-message">
+                        <div class="avatar">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div class="message-content">
+                            <p>Hello! I'm your AI medical coding assistant. I can help you code patient diagnoses and
+                                procedures, then generate insurance claims.</p>
+                            <p>Would you like to:</p>
+                            <div class="options-grid">
+                                <button class="option-card" onclick="sendMessage('Guided Mode')">
+                                    <i class="fa-solid fa-list-check"></i>
+                                    <span>Guided Mode</span>
+                                </button>
+                                <button class="option-card" onclick="sendMessage('Summary Mode')">
+                                    <i class="fa-solid fa-file-invoice"></i>
+                                    <span>Summary Mode</span>
+                                </button>
+                                <button class="option-card" onclick="document.getElementById('file-upload').click()">
+                                    <i class="fa-solid fa-file-upload"></i>
+                                    <span>Upload Document</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Area -->
+                <div class="input-area">
+                    <div class="input-wrapper">
+                        <button class="attach-btn" title="Upload Document"
+                            onclick="document.getElementById('file-upload').click()">
+                            <i class="fa-solid fa-paperclip"></i>
+                        </button>
+                        <input type="file" id="file-upload" accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
+                            onchange="handleFileUpload(this)">
+
+                        <textarea id="user-input" placeholder="Type your message here..." rows="1"
+                            onkeydown="handleKeyDown(event)"></textarea>
+
+                        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <p class="disclaimer">MediSuite AI assists with medical coding but should be verified by a certified
+                        professional.</p>
+                </div>
+            </div>
+
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="view-section" style="display: none;">
+                <header class="chat-header">
+                    <div class="header-info">
+                        <h1>Performance Analytics</h1>
+                        <p>Real-time insights on claims and efficiency</p>
+                    </div>
+                </header>
+                <div class="dashboard-content">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon info"><i class="fa-solid fa-file-invoice"></i></div>
+                            <div class="stat-details">
+                                <h3>Total Claims</h3>
+                                <h2 id="stat-total">0</h2>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon success"><i class="fa-solid fa-dollar-sign"></i></div>
+                            <div class="stat-details">
+                                <h3>Money Saved</h3>
+                                <h2 id="stat-savings">$0</h2>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon warning"><i class="fa-solid fa-bullseye"></i></div>
+                            <div class="stat-details">
+                                <h3>AI Accuracy</h3>
+                                <h2>99.2%</h2>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <h3>Top Diagnoses Frequency</h3>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="diagnosesChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History View -->
+            <div id="view-history" class="view-section" style="display: none;">
+                <header class="chat-header">
+                    <div class="header-info">
+                        <h1>Patient History</h1>
+                        <p>Archive of generated claims and codes</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="icon-btn" onclick="loadHistory()"><i class="fa-solid fa-rotate"></i></button>
+                    </div>
+                </header>
+                <div class="history-content">
+                    <div class="table-responsive">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Patient Name</th>
+                                    <th>Diagnosis</th>
+                                    <th>Code</th>
+                                    <th>Mode</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
