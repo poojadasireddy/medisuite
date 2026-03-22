@@ -225,7 +225,7 @@ class MedicalCodingAgent:
         icd10_system_prompt = """
         Extract potential medical diagnoses from the clinical notes. 
         Focus on conditions, diseases, symptoms, or health issues mentioned.
-        Format your response as a list of diagnoses, one per line.
+        Format your response ONLY as a valid JSON array of strings, for example: ["Diagnosis 1", "Diagnosis 2"]
         """
         
         # Extract diagnoses
@@ -233,14 +233,25 @@ class MedicalCodingAgent:
         
         # Try to parse diagnoses from the response
         extracted_diagnoses = []
-        for line in diagnoses_response.split('\n'):
-            # Skip empty lines or lines that aren't diagnoses
-            clean_line = line.strip()
-            if clean_line and not clean_line.startswith("Assistant:") and not clean_line.startswith("Here are"):
-                # Remove any list markers (1., -, *, etc.)
-                diagnosis = re.sub(r'^[\d\-\*\.\s]+', '', clean_line).strip()
-                if diagnosis:
-                    extracted_diagnoses.append(diagnosis)
+        try:
+            # Find JSON array in the response
+            json_pattern = r'\[.*\]'
+            json_match = re.search(json_pattern, diagnoses_response, re.DOTALL)
+            if json_match:
+                extracted_diagnoses = json.loads(json_match.group(0))
+        except Exception:
+            pass
+            
+        # Fallback if json parsing failed or was empty
+        if not extracted_diagnoses:
+            for line in diagnoses_response.split('\n'):
+                # Skip empty lines or lines that aren't diagnoses
+                clean_line = line.strip()
+                if clean_line and not clean_line.startswith("Assistant:") and not clean_line.startswith("Here are") and not clean_line.startswith("[") and not clean_line.endswith("]"):
+                    # Remove any list markers (1., -, *, etc.)
+                    diagnosis = re.sub(r'^[\d\-\*\.\"\'\s]+', '', clean_line).strip()
+                    if diagnosis:
+                        extracted_diagnoses.append(diagnosis)
         
         # Find matching ICD-10 codes for each diagnosis
         self.diagnoses = extracted_diagnoses
@@ -258,7 +269,7 @@ class MedicalCodingAgent:
         cpt4_system_prompt = """
         Extract potential medical procedures from the clinical notes.
         Focus on treatments, surgeries, tests, or other medical services performed.
-        Format your response as a list of procedures, one per line.
+        Format your response ONLY as a valid JSON array of strings, for example: ["Procedure 1", "Procedure 2"]
         """
         
         # Extract procedures
@@ -266,14 +277,25 @@ class MedicalCodingAgent:
         
         # Try to parse procedures from the response
         extracted_procedures = []
-        for line in procedures_response.split('\n'):
-            # Skip empty lines or lines that aren't procedures
-            clean_line = line.strip()
-            if clean_line and not clean_line.startswith("Assistant:") and not clean_line.startswith("Here are"):
-                # Remove any list markers (1., -, *, etc.)
-                procedure = re.sub(r'^[\d\-\*\.\s]+', '', clean_line).strip()
-                if procedure:
-                    extracted_procedures.append(procedure)
+        try:
+            # Find JSON array in the response
+            json_pattern = r'\[.*\]'
+            json_match = re.search(json_pattern, procedures_response, re.DOTALL)
+            if json_match:
+                extracted_procedures = json.loads(json_match.group(0))
+        except Exception:
+            pass
+            
+        # Fallback if json parsing failed or was empty
+        if not extracted_procedures:
+            for line in procedures_response.split('\n'):
+                # Skip empty lines or lines that aren't procedures
+                clean_line = line.strip()
+                if clean_line and not clean_line.startswith("Assistant:") and not clean_line.startswith("Here are") and not clean_line.startswith("[") and not clean_line.endswith("]"):
+                    # Remove any list markers (1., -, *, etc.)
+                    procedure = re.sub(r'^[\d\-\*\.\"\'\s]+', '', clean_line).strip()
+                    if procedure:
+                        extracted_procedures.append(procedure)
         
         # Find matching CPT-4 codes for each procedure
         self.procedures = extracted_procedures
@@ -291,34 +313,45 @@ class MedicalCodingAgent:
         self.current_icd10_matches = all_icd10_matches
         self.current_cpt4_matches = all_cpt4_matches
         
-        # Build response with matched codes
-        response = "Based on the clinical notes, I've identified the following:\n\n"
+        # Build response with matched codes and Auto-select
+        response = "Based on the clinical notes, I've identified the following and automatically selected the best matching codes:\n\n"
         
+        # Auto-select top ICD-10
         if all_icd10_matches:
             response += "DIAGNOSES:\n"
-            for i, item in enumerate(all_icd10_matches, 1):
-                response += f"{i}. For '{item['diagnosis']}', I found these ICD-10 codes:\n"
-                for j, match in enumerate(item['matches'], 1):
-                    response += f"   {chr(96+j)}. {match['code']} - {match['disease']}\n"
+            for item in all_icd10_matches:
+                best_match = item['matches'][0]
+                self.matched_icd10_codes.append(best_match)
+                response += f"- {best_match['code']} (Match: '{item['diagnosis']}' -> {best_match['disease']})\n"
         else:
             response += "I couldn't identify any clear diagnoses for ICD-10 coding.\n"
         
         response += "\n"
         
+        # Auto-select top CPT-4
         if all_cpt4_matches:
             response += "PROCEDURES:\n"
-            for i, item in enumerate(all_cpt4_matches, 1):
-                response += f"{i}. For '{item['procedure']}', I found these CPT-4 codes:\n"
-                for j, match in enumerate(item['matches'], 1):
-                    response += f"   {chr(96+j)}. {match['code']} - {match['procedure']}\n"
+            for item in all_cpt4_matches:
+                best_match = item['matches'][0]
+                self.matched_cpt4_codes.append(best_match)
+                response += f"- {best_match['code']} (Match: '{item['procedure']}' -> {best_match['procedure']})\n"
         else:
             response += "I couldn't identify any clear procedures for CPT-4 coding.\n"
         
-        response += "\nPlease confirm the codes by typing the corresponding numbers and letters (e.g., '1a, 2c, 3b' for diagnoses and '1B, 2A' for procedures (Case sensitive)). Or type 'none' if none of the suggested codes are appropriate."
+        response += "\nGenerating your claim form now. Please wait..."
         
         self.add_to_history("assistant", response)
         self.send_message(response)
-        self.current_state = "confirming_codes"
+        
+        # Automatically transition to generating the claim form instead of waiting for confirmations
+        filename, report_filename = self.generate_cms1500_pdf()
+        
+        self.current_state = "reviewing_claim"
+        
+        claim_response = f"I've generated the documents:\n1. CMS-1500 Claim Form: '{filename}'\n2. Medical Summary Report: '{report_filename}'\n\nWould you like to add any additional information to the claim? For example:\n- Service date\n- Place of service\n- Referring provider\n- NPI number"
+        
+        self.add_to_history("assistant", claim_response)
+        self.send_message(claim_response)
     
     def find_matching_icd10_codes(self, diagnosis_text):
         """Find ICD-10 codes that match the given diagnosis text"""
@@ -332,7 +365,7 @@ class MedicalCodingAgent:
             # Use the higher of the two scores
             best_score = max(disease_score, category_score)
             
-            if best_score > 70:  # Threshold for considering it a match
+            if best_score >= 65:  # Threshold for considering it a match
                 matches.append({
                     "code": code_entry["code"],
                     "disease": code_entry["disease"],
@@ -353,7 +386,7 @@ class MedicalCodingAgent:
         for code_entry in self.cpt4_data:
             procedure_score = fuzz.token_set_ratio(procedure_text.lower(), code_entry["procedure"].lower())
             
-            if procedure_score > 70:  # Threshold for considering it a match
+            if procedure_score >= 65:  # Threshold for considering it a match
                 matches.append({
                     "code": code_entry["code"],
                     "procedure": code_entry["procedure"],
@@ -511,29 +544,38 @@ class MedicalCodingAgent:
                 
                 response = f"I've updated the claim form and summary report. Files saved as '{filename}' and '{report_filename}'. Would you like to add any other details, or shall we finalize the claim?"
                 self.add_to_history("assistant", response)
-                print("Assistant:", response)
+                self.send_message(response)
                 
             except Exception as e:
-                print(f"Error processing additional information: {e}")
+                self.send_message(f"Error processing additional information: {e}")
                 response = "I've noted your additional information. Is there anything else you'd like to add before we finalize the claim?"
                 self.add_to_history("assistant", response)
-                print("Assistant:", response)
+                self.send_message(response)
     
     def collect_summary(self, user_input):
         """Process all information provided in summary mode"""
         # Extract patient information
         patient_info_prompt = """
-        Extract patient information from the text. Look for:
+        Extract patient information and claim details from the text. Look for:
         - Full name
         - Date of birth
         - Gender
-        - Address (optional)
-        - Phone number (optional)
+        - Address
+        - Phone number
         - Insurance provider
         - Insurance ID/Policy number
-        - Group number (optional)
+        - Group number
+        - Provider Name
+        - Provider NPI
+        - Facility Name
+        - Facility Address
+        - Billing Provider Name
+        - Billing Provider Address
+        - Billing Provider Phone
+        - Service Date
+        - Prior Authorization
         
-        Format your response as JSON with keys: name, dob, gender, address, phone, insurance, policy, group.
+        Format your response as JSON with keys: name, dob, gender, address, phone, insurance, policy, group, provider_name, provider_npi, facility_name, facility_address, billing_name, billing_address, billing_phone, service_date, prior_auth.
         For any missing information, use null or empty string.
         """
         
@@ -553,7 +595,7 @@ class MedicalCodingAgent:
                     if value not in [None, "", "null"]:
                         self.patient_info[key] = value
         except Exception as e:
-            print(f"Error parsing patient info: {e}")
+            self.send_message(f"Error parsing patient info: {e}")
         
         # Extract diagnoses and procedures
         self.collect_clinical_notes(user_input)
@@ -563,7 +605,7 @@ class MedicalCodingAgent:
         
         response = f"I've processed all the information and generated the following files:\n- CMS-1500 Claim Form: '{filename}'\n- Medical Summary Report: '{report_filename}'\n\nWould you like to review the claim details or make any adjustments?"
         self.add_to_history("assistant", response)
-        print("Assistant:", response)
+        self.send_message(response)
         
         self.current_state = "reviewing_claim"
 
@@ -578,60 +620,14 @@ class MedicalCodingAgent:
         filename = f"claim_{patient_name}.pdf"
         full_path = os.path.join(output_dir, filename)
 
-        # Create a fresh PDFBuilder for each claim to ensure the filename is correct
-        self.pdf_builder = PDFBuilder(full_path)
-
-        # Title
-        self.pdf_builder.canvas.setFont("Helvetica-Bold", 16)
-        self.pdf_builder.canvas.setFillColor(colors.black)
-        title = "CMS-1500 HEALTH INSURANCE CLAIM FORM EXAMPLE"
-        title_width = self.pdf_builder.canvas.stringWidth(title, "Helvetica-Bold", 16)
-        self.pdf_builder.canvas.drawString((self.pdf_builder.width - title_width) / 2, self.pdf_builder.y_position, title)
-        self.pdf_builder.y_position -= 0.5 * inch
-
-        # Patient Info
-        self.pdf_builder.draw_section_header("PATIENT INFORMATION")
-        patient_data = [
-            ["Name:", self.patient_info.get('name', 'N/A')],
-            ["DOB:", self.patient_info.get('dob', 'N/A')],
-            ["Gender:", self.patient_info.get('gender', 'N/A')],
-            ["Address:", self.patient_info.get('address', 'N/A')],
-            ["Phone:", self.patient_info.get('phone', 'N/A')]
-        ]
-        self.pdf_builder.draw_table(patient_data, col_widths=[1.5 * inch, 4.5 * inch])
-
-        # Insurance Info
-        self.pdf_builder.draw_section_header("INSURANCE INFORMATION")
-        insurance_data = [
-            ["Provider:", self.patient_info.get('insurance', 'N/A')],
-            ["Policy #:", self.patient_info.get('policy', 'N/A')],
-            ["Group #:", self.patient_info.get('group', 'N/A')]
-        ]
-        self.pdf_builder.draw_table(insurance_data, col_widths=[1.5 * inch, 4.5 * inch])
-
-        # Clinical Info
-        if hasattr(self, 'clinical_info') and self.clinical_info:
-            self.pdf_builder.draw_section_header("CLINICAL INFORMATION")
-            clinical_data = [[f"{key.replace('_', ' ').capitalize()}:", str(value)] for key, value in self.clinical_info.items()]
-            self.pdf_builder.draw_table(clinical_data, col_widths=[1.5 * inch, 4.5 * inch])
-
-        # Diagnoses
-        if self.matched_icd10_codes:
-            self.pdf_builder.draw_section_header("DIAGNOSIS CODES (ICD-10)")
-            diagnosis_data = [["Code", "Description"]] + [[code['code'], code['disease']] for code in self.matched_icd10_codes]
-            self.pdf_builder.draw_table(diagnosis_data, col_widths=[1.5 * inch, 4.5 * inch])
-
-        # Procedures
-        if self.matched_cpt4_codes:
-            self.pdf_builder.draw_section_header("PROCEDURE CODES (CPT-4)")
-            procedure_data = [["Code", "Description"]] + [[code['code'], code['procedure']] for code in self.matched_cpt4_codes]
-            self.pdf_builder.draw_table(procedure_data, col_widths=[1.5 * inch, 4.5 * inch])
-
-        # Footer
-        self.pdf_builder.add_footer()
-
-        # Save the Claim PDF
-        self.pdf_builder.save()
+        try:
+            from cms1500_filler import CMS1500Filler
+            filler = CMS1500Filler(template_path="cms1500_template.pdf")
+            filler.fill_claim(self.patient_info, self.matched_icd10_codes, self.matched_cpt4_codes, full_path)
+        except Exception as e:
+            self.send_message(f"Warning: Could not fill CMS-1500 template accurately: {e}")
+            # Fallback to empty if it fails
+            pass
         
         # Generate Summary Report
         try:
@@ -661,7 +657,7 @@ class MedicalCodingAgent:
             elif user_input_lower in ["2", "summary", "summary mode", "all at once"]:
                 self.summary_mode = True
                 self.current_state = "collecting_summary"
-                prompt = "Please provide all the information at once, including:\n1. Patient Information (name, DOB, gender, insurance details)\n2. Clinical Notes (diagnoses and procedures)\n3. Any additional information (service dates, place of service, etc.)"
+                prompt = "Please provide all the information at once, including:\n1. Patient Information (name, DOB, gender, address, phone)\n2. Insurance Details (provider, policy, group)\n3. Clinical Notes (diagnoses and procedures)\n4. Additional Information (Service dates, Facility details, Provider Name & NPI, Billing Info, Prior Authorization, etc.)\n\nYou can provide as much detail as you have."
                 self.add_to_history("assistant", prompt)
                 self.send_message(prompt)
             elif user_input_lower in ["3", "upload", "upload document", "document", "pdf", "jpg", "jpeg"]:
@@ -703,26 +699,26 @@ class MedicalCodingAgent:
             self.current_state = "collecting_patient_info"
             prompt = "Let's start a new patient case. Please provide the essential patient information: Full name, Date of birth, Gender, Insurance provider, Insurance ID/policy number."
             self.add_to_history("assistant", prompt)
-            print("Assistant:", prompt)
+            self.send_message(prompt)
         elif choice in ["2", "add", "modify", "diagnoses", "procedures"]:
             self.current_state = "collecting_clinical_notes"
             prompt = "Please provide the updated diagnoses or procedures."
             self.add_to_history("assistant", prompt)
-            print("Assistant:", prompt)
+            self.send_message(prompt)
         elif choice in ["3", "review", "lookup", "look up", "codes", "icd-10", "cpt-4", "meaning", "meanings"]:
             self.current_state = "code_lookup"
             prompt = "Please enter the ICD-10 or CPT-4 code(s) you want to look up (separated by commas if multiple)."
             self.add_to_history("assistant", prompt)
-            print("Assistant:", prompt)
+            self.send_message(prompt)
         elif choice in ["4", "learn", "about", "medical coding"]:
             self.current_state = "learning"
             prompt = "What would you like to learn about medical coding? (ICD-10, CPT-4, claim forms, etc.)"
             self.add_to_history("assistant", prompt)
-            print("Assistant:", prompt)
+            self.send_message(prompt)
         else:
             prompt = "Please choose a valid option from the menu (1-4)."
             self.add_to_history("assistant", prompt)
-            print("Assistant:", prompt)
+            self.send_message(prompt)
 
     def code_lookup(self, user_input):
         """Look up ICD-10 or CPT-4 code meanings and helpful info"""
@@ -746,7 +742,7 @@ class MedicalCodingAgent:
                 results.append(f"Code {code} not found in ICD-10 or CPT-4 database.")
         response = "\n\n".join(results)
         self.add_to_history("assistant", response)
-        print("Assistant:", response)
+        self.send_message(response)
         # After lookup, return to the post-claim menu
         menu = (
             "What would you like to do next?\n"
@@ -756,7 +752,7 @@ class MedicalCodingAgent:
             "4. Learn about medical coding"
         )
         self.add_to_history("assistant", menu)
-        print("Assistant:", menu)
+        self.send_message(menu)
         self.current_state = "post_claim_menu"
 
     def process_document(self, file_path):
@@ -794,17 +790,26 @@ class MedicalCodingAgent:
                - Full name
                - Date of birth
                - Gender
+               - Address
+               - Phone number
                - Insurance provider
                - Insurance ID/policy number
-               - Group number (optional)
+               - Group number
+               - Provider Name
+               - Provider NPI
+               - Facility Name
+               - Facility Address
+               - Billing Provider Name
+               - Billing Provider Address
+               - Billing Provider Phone
+               - Service date
+               - Prior Authorization
             2. Clinical Information:
                - Diagnoses
                - Procedures
-               - Service dates
                - Place of service
-               - Provider information
             
-            Format your response as JSON with two main sections: patient_info and clinical_info.
+            Format your response as JSON with two main sections: patient_info and clinical_info. Include all the requested entity fields within patient_info if found.
             """
             
             # Add the extracted text to the conversation

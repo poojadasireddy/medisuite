@@ -51,7 +51,8 @@ def verify_system():
     # Check common paths or search results (if any)
     poppler_paths = [
         r'C:\Program Files\poppler-24.08.0\Library\bin',
-        r'C:\poppler\Library\bin'
+        r'C:\poppler\Library\bin',
+        r'C:\poppler\poppler-24.08.0\Library\bin'
     ]
     poppler_found = False
     for path in poppler_paths:

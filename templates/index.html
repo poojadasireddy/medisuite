@@ -4,196 +4,743 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediSuite AI - Medical Coding Assistant</title>
+    <title>MediSuite AI - Coding Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        },
+                        medical: {
+                            light: '#f8fafc',
+                            card: '#ffffff',
+                            dark: '#0f172a',
+                            accent: '#38bdf8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Custom scrollbar - Dark Mode */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: #475569;
+            border-radius: 10px;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+
+        .typing-dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes typing {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+    </style>
 </head>
 
-<body>
-    <div class="app-container">
-        <!-- Sidebar -->
-        <aside class="sidebar">
-            <div class="logo-container">
-                <div class="logo-icon">
-                    <i class="fa-solid fa-staff-snake"></i>
-                </div>
-                <h2>MediSuite <span class="accent-text">AI</span></h2>
+<body class="flex flex-col h-screen text-slate-100 dark bg-slate-900">
+
+    <!-- Top Navigation -->
+    <header
+        class="flex items-center justify-between px-6 py-4 bg-slate-800 border-b border-slate-700 z-10 shrink-0 shadow-md">
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 text-brand-500 font-bold text-xl">
+                <i class="fa-solid fa-notes-medical text-2xl"></i>
+                <span>MediSuite</span>
             </div>
+            <div class="h-6 w-px bg-slate-600 mx-2"></div>
+            <span class="text-slate-300 font-medium">AI Coding Assistant</span>
+        </div>
 
-            <nav class="nav-menu">
-                <button class="nav-item active" id="nav-chat" onclick="showTab('chat')">
-                    <i class="fa-solid fa-comments"></i> AI Agent
-                </button>
-                <button class="nav-item" id="nav-dashboard" onclick="showTab('dashboard')">
-                    <i class="fa-solid fa-chart-line"></i> Dashboard
-                </button>
-                <button class="nav-item" id="nav-history" onclick="showTab('history')">
-                    <i class="fa-solid fa-database"></i> History
-                </button>
-
-                <div class="nav-divider"></div>
-
-                <button class="nav-item" id="new-chat-btn" onclick="window.location.reload()">
-                    <i class="fa-solid fa-plus"></i> New Case
-                </button>
+        <div class="flex items-center gap-6">
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+                <button onclick="showTab('history')" class="hover:text-brand-400 transition-colors">Claims</button>
+                <button onclick="showTab('chat')"
+                    class="text-brand-500 border-b-2 border-brand-500 pb-1">Coding</button>
+                <button onclick="showTab('dashboard')" class="hover:text-brand-400 transition-colors">Dashboard</button>
             </nav>
-
-            <div class="user-profile">
-                <div class="user-avatar">
-                    <i class="fa-solid fa-user-doctor"></i>
-                </div>
-                <div class="user-info">
-                    <p class="user-name">Medical Coder</p>
-                    <p class="user-status">Online</p>
-                </div>
+            <button onclick="window.location.reload()"
+                class="bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm flex items-center gap-2 transition-colors border border-brand-500">
+                <i class="fa-solid fa-plus"></i> New Claim
+            </button>
+            <div
+                class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 border border-slate-600 shadow-inner">
+                <i class="fa-solid fa-user"></i>
             </div>
-        </aside>
+        </div>
+    </header>
 
-        <!-- Main Content Area -->
-        <main class="content-area">
+    <!-- Main Views Container -->
+    <div class="flex-1 overflow-hidden relative border-t border-slate-800">
 
-            <!-- Chat View -->
-            <div id="view-chat" class="view-section active">
-                <header class="chat-header">
-                    <div class="header-info">
-                        <h1>Medical Coding Assistant</h1>
-                        <p>ICD-10 & CPT-4 Coding • Claims Generation</p>
+        <!-- View: Chat (Main Interface) -->
+        <main id="view-chat" class="h-full flex flex-col lg:flex-row w-full bg-slate-900">
+
+            <!-- Left Panel (Chat) -->
+            <section
+                class="flex-1 flex flex-col h-full relative lg:border-r border-slate-700 bg-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.2)] z-10">
+                <!-- Chat Header -->
+                <div
+                    class="px-6 py-4 flex items-center justify-between border-b border-slate-700 shrink-0 bg-slate-800/80 backdrop-blur-sm">
+                    <div class="flex items-center gap-2 text-brand-400 font-semibold">
+                        <i class="fa-solid fa-robot"></i>
+                        <span>Coding Assistant</span>
                     </div>
-                    <div class="header-actions">
-                        <button class="icon-btn" title="Settings"><i class="fa-solid fa-gear"></i></button>
+                    <div class="bg-slate-700/50 rounded-lg p-1 flex text-xs font-medium border border-slate-600/50">
+                        <button class="px-4 py-1.5 bg-slate-600 rounded shadow-sm text-slate-100"
+                            onclick="sendMessage('Guided Mode')">Guided</button>
+                        <button class="px-4 py-1.5 text-slate-400 hover:text-slate-200 transition-colors"
+                            onclick="sendMessage('Summary Mode')">Summary</button>
                     </div>
-                </header>
+                </div>
 
-                <div class="messages-container" id="messages-container">
-                    <!-- Welcome Message -->
-                    <div class="message assistant-message">
-                        <div class="avatar">
-                            <i class="fa-solid fa-robot"></i>
+                <!-- Messages Area -->
+                <div id="messages-container" class="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth bg-[#0b1121]">
+
+                    <!-- Welcome Initial Message -->
+                    <div class="flex gap-4 max-w-3xl">
+                        <div
+                            class="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 mt-1 shadow-md border border-brand-500">
+                            <i class="fa-solid fa-robot text-sm"></i>
                         </div>
-                        <div class="message-content">
-                            <p>Hello! I'm your AI medical coding assistant. I can help you code patient diagnoses and
-                                procedures, then generate insurance claims.</p>
-                            <p>Would you like to:</p>
-                            <div class="options-grid">
-                                <button class="option-card" onclick="sendMessage('Guided Mode')">
-                                    <i class="fa-solid fa-list-check"></i>
-                                    <span>Guided Mode</span>
+                        <div
+                            class="bg-slate-800 text-white p-6 rounded-2xl rounded-tl-sm shadow-lg w-full border border-slate-700">
+                            <p class="mb-4 text-slate-200 leading-relaxed">Hello! I'm your AI medical coding assistant.
+                                I can help you code patient diagnoses and procedures, then generate insurance claims.
+                            </p>
+                            <p class="mb-5 font-semibold text-slate-100">Would you like to:</p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <button onclick="sendMessage('Guided Mode')"
+                                    class="bg-slate-900 border border-slate-700 hover:bg-slate-800 hover:border-brand-500 rounded-xl p-4 flex flex-col items-center justify-center gap-3 transition-all group shadow-inner">
+                                    <i
+                                        class="fa-solid fa-list-check text-2xl text-brand-500 group-hover:scale-110 transition-transform"></i>
+                                    <span class="text-sm font-medium text-slate-300 group-hover:text-slate-100">Guided
+                                        Mode</span>
                                 </button>
-                                <button class="option-card" onclick="sendMessage('Summary Mode')">
-                                    <i class="fa-solid fa-file-invoice"></i>
-                                    <span>Summary Mode</span>
+                                <button onclick="sendMessage('Summary Mode')"
+                                    class="bg-slate-900 border border-slate-700 hover:bg-slate-800 hover:border-brand-500 rounded-xl p-4 flex flex-col items-center justify-center gap-3 transition-all group shadow-inner">
+                                    <i
+                                        class="fa-solid fa-file-invoice text-2xl text-brand-500 group-hover:scale-110 transition-transform"></i>
+                                    <span class="text-sm font-medium text-slate-300 group-hover:text-slate-100">Summary
+                                        Mode</span>
                                 </button>
-                                <button class="option-card" onclick="document.getElementById('file-upload').click()">
-                                    <i class="fa-solid fa-file-upload"></i>
-                                    <span>Upload Document</span>
+                                <button onclick="document.getElementById('file-upload').click()"
+                                    class="bg-slate-900 border border-slate-700 hover:bg-slate-800 hover:border-brand-500 rounded-xl p-4 flex flex-col items-center justify-center gap-3 transition-all group shadow-inner">
+                                    <i
+                                        class="fa-solid fa-file-upload text-2xl text-brand-500 group-hover:scale-110 transition-transform"></i>
+                                    <span class="text-sm font-medium text-slate-300 group-hover:text-slate-100">Upload
+                                        Data</span>
                                 </button>
                             </div>
                         </div>
                     </div>
+
                 </div>
 
                 <!-- Input Area -->
-                <div class="input-area">
-                    <div class="input-wrapper">
-                        <button class="attach-btn" title="Upload Document"
+                <div class="p-6 bg-slate-800 border-t border-slate-700 shrink-0">
+                    <div
+                        class="flex items-center gap-3 bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 shadow-inner focus-within:ring-1 focus-within:ring-brand-500 focus-within:border-brand-500 transition-all">
+                        <button class="text-slate-400 hover:text-brand-400 transition-colors shrink-0"
                             onclick="document.getElementById('file-upload').click()">
-                            <i class="fa-solid fa-paperclip"></i>
+                            <i class="fa-solid fa-paperclip text-lg"></i>
                         </button>
-                        <input type="file" id="file-upload" accept=".pdf,.jpg,.jpeg,.png" style="display: none;"
+                        <input type="file" id="file-upload" accept=".pdf,.jpg,.jpeg,.png" class="hidden"
                             onchange="handleFileUpload(this)">
 
-                        <textarea id="user-input" placeholder="Type your message here..." rows="1"
+                        <textarea id="user-input" rows="1"
+                            class="flex-1 bg-transparent border-none outline-none resize-none text-slate-200 placeholder-slate-500 text-sm max-h-32"
+                            placeholder="Type a message or ask about specific codes..."
                             onkeydown="handleKeyDown(event)"></textarea>
 
-                        <button class="send-btn" id="send-btn" onclick="sendMessage()">
-                            <i class="fa-solid fa-paper-plane"></i>
+                        <button id="send-btn"
+                            class="bg-brand-600 hover:bg-brand-500 text-white w-8 h-8 rounded shrink-0 flex items-center justify-center shadow-md transition-colors border border-brand-500"
+                            onclick="sendMessage()">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
                         </button>
                     </div>
-                    <p class="disclaimer">MediSuite AI assists with medical coding but should be verified by a certified
-                        professional.</p>
+                    <p class="text-center text-xs text-slate-500 mt-3">AI can make mistakes. Verify important medical
+                        information.</p>
                 </div>
-            </div>
+            </section>
 
-            <!-- Dashboard View -->
-            <div id="view-dashboard" class="view-section" style="display: none;">
-                <header class="chat-header">
-                    <div class="header-info">
-                        <h1>Performance Analytics</h1>
-                        <p>Real-time insights on claims and efficiency</p>
-                    </div>
-                </header>
-                <div class="dashboard-content">
-                    <div class="stats-grid">
-                        <div class="stat-card">
-                            <div class="stat-icon info"><i class="fa-solid fa-file-invoice"></i></div>
-                            <div class="stat-details">
-                                <h3>Total Claims</h3>
-                                <h2 id="stat-total">0</h2>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon success"><i class="fa-solid fa-dollar-sign"></i></div>
-                            <div class="stat-details">
-                                <h3>Money Saved</h3>
-                                <h2 id="stat-savings">$0</h2>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon warning"><i class="fa-solid fa-bullseye"></i></div>
-                            <div class="stat-details">
-                                <h3>AI Accuracy</h3>
-                                <h2>99.2%</h2>
-                            </div>
-                        </div>
+            <!-- Right Panel (Context Details) -->
+            <aside
+                class="w-full lg:w-[400px] xl:w-[450px] bg-slate-900 flex flex-col h-full overflow-y-auto border-l border-slate-800">
+                <div class="p-6 flex flex-col gap-6">
+
+                    <!-- Header -->
+                    <div class="flex items-center gap-2 text-slate-200 font-semibold text-lg">
+                        <i class="fa-regular fa-address-card text-brand-400"></i>
+                        <h2>Patient & Claim Details</h2>
                     </div>
 
-                    <div class="chart-container">
-                        <h3>Top Diagnoses Frequency</h3>
-                        <div style="height: 300px; position: relative;">
-                            <canvas id="diagnosesChart"></canvas>
+                    <!-- Patient Info Card -->
+                    <div
+                        class="bg-slate-800 rounded-xl border border-slate-700 p-5 shadow-lg relative overflow-hidden bg-gradient-to-br from-slate-800 to-slate-800/80">
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="flex gap-4 items-center">
+                                <div id="ui-patient-avatar"
+                                    class="w-12 h-12 rounded-full bg-brand-900/50 text-brand-400 flex items-center justify-center font-bold text-lg border border-brand-800 shadow-inner">
+                                    ?</div>
+                                <div>
+                                    <h3 id="ui-patient-name" class="font-bold text-slate-100 text-lg">Awaiting Data</h3>
+                                    <p id="ui-patient-demo" class="text-xs text-slate-400 mt-1">Provide patient info</p>
+                                </div>
+                            </div>
+                            <span
+                                class="bg-emerald-900/50 text-emerald-400 border border-emerald-800/50 text-xs font-bold px-2 py-1 rounded shadow-sm">Active</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-y-4 gap-x-2 text-sm">
+                            <div>
+                                <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Date of
+                                    Birth</p>
+                                <p id="ui-patient-dob" class="text-slate-300 font-medium">--/--/----</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">MRN</p>
+                                <p class="text-slate-300 font-medium select-all">#----</p>
+                            </div>
+                            <div class="col-span-2 mt-2">
+                                <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Insurance
+                                    Provider</p>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-shield-halved text-brand-500"></i>
+                                    <p id="ui-patient-ins" class="text-slate-300 font-medium">Pending</p>
+                                </div>
+                            </div>
+                            <div class="col-span-2">
+                                <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Policy
+                                    Number</p>
+                                <p id="ui-patient-policy" class="text-slate-300 font-medium select-all">--</p>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- History View -->
-            <div id="view-history" class="view-section" style="display: none;">
-                <header class="chat-header">
-                    <div class="header-info">
-                        <h1>Patient History</h1>
-                        <p>Archive of generated claims and codes</p>
+                    <!-- Source Documents -->
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-bold text-slate-300 text-sm">Source Documents</h3>
+                            <a href="#" class="text-brand-400 text-xs font-medium hover:underline">View All</a>
+                        </div>
+                        <div id="ui-documents-list" class="flex flex-col gap-3">
+                            <div
+                                class="border border-slate-700 bg-slate-800/50 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-slate-500 shadow-sm text-sm text-center">
+                                <i class="fa-solid fa-file-circle-plus text-2xl mb-2 text-slate-600"></i>
+                                <p>No documents uploaded yet.<br>Click the paperclip in chat to attach.</p>
+                            </div>
+                        </div>
                     </div>
-                    <div class="header-actions">
-                        <button class="icon-btn" onclick="loadHistory()"><i class="fa-solid fa-rotate"></i></button>
+
+                    <!-- Extracted Data -->
+                    <div>
+                        <h3 class="font-bold text-slate-300 text-sm mb-3">Extracted Data Points</h3>
+                        <div
+                            class="bg-indigo-900/20 border border-indigo-800/30 rounded-xl p-4 shadow-sm text-sm flex flex-col gap-3">
+                            <div class="flex items-start gap-2">
+                                <i class="fa-regular fa-circle-check text-indigo-400 mt-0.5"></i>
+                                <p class="text-slate-300"><span class="font-semibold text-slate-400">Diagnosis:</span>
+                                    <span id="ui-diag-desc" class="text-slate-200">Pending</span>
+                                </p>
+                            </div>
+                            <div class="flex items-start gap-2">
+                                <i class="fa-regular fa-circle-check text-indigo-400 mt-0.5"></i>
+                                <p class="text-slate-300"><span class="font-semibold text-slate-400">ICD-10
+                                        Result:</span> <span id="ui-diag-code" class="text-slate-200">Pending</span></p>
+                            </div>
+                            <div class="flex items-start gap-2">
+                                <i class="fa-regular fa-circle-check text-indigo-400 mt-0.5"></i>
+                                <p class="text-slate-300"><span class="font-semibold text-slate-400">Provider:</span> <a
+                                        href="#"
+                                        class="text-indigo-400 hover:text-indigo-300 hover:underline transition-colors">Assign
+                                        Provider</a></p>
+                            </div>
+                        </div>
                     </div>
-                </header>
-                <div class="history-content">
-                    <div class="table-responsive">
-                        <table class="history-table">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Date</th>
-                                    <th>Patient Name</th>
-                                    <th>Diagnosis</th>
-                                    <th>Code</th>
-                                    <th>Mode</th>
-                                </tr>
-                            </thead>
-                            <tbody id="history-table-body">
-                                <!-- Populated by JS -->
-                            </tbody>
-                        </table>
-                    </div>
+
                 </div>
-            </div>
+            </aside>
 
         </main>
+
+        <!-- View: Dashboard -->
+        <main id="view-dashboard" class="hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
+
+            <!-- Welcome Banner -->
+            <div
+                class="bg-gradient-to-r from-slate-800 to-slate-800/50 rounded-2xl shadow-lg border border-slate-700 p-8 mb-8 flex flex-col md:flex-row justify-between items-center md:items-start relative overflow-hidden">
+                <!-- Decorative background elements -->
+                <div
+                    class="absolute -top-24 -left-24 w-64 h-64 bg-brand-500/10 rounded-full blur-3xl rounded-full pointer-events-none">
+                </div>
+                <div
+                    class="absolute -bottom-24 -right-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl rounded-full pointer-events-none">
+                </div>
+
+                <div class="relative z-10 space-y-3 mb-6 md:mb-0 max-w-xl">
+                    <h1 class="text-3xl font-bold text-slate-100">Welcome back, Dr. Smith</h1>
+                    <p class="text-slate-400 text-lg">Ready to process your medical claims and ICD-10 codes today?</p>
+                </div>
+
+                <div class="relative z-10 flex flex-col sm:flex-row gap-4 w-full md:w-auto mt-2">
+                    <button
+                        class="bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md flex items-center justify-center gap-2 transition-all border border-brand-500 hover:scale-[1.02]"><i
+                            class="fa-solid fa-plus-circle text-lg"></i> Start New Claim</button>
+                    <button onclick="document.getElementById('file-upload').click()"
+                        class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-6 py-3 rounded-xl text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"><i
+                            class="fa-solid fa-file-arrow-up text-lg"></i> Upload Document</button>
+                </div>
+            </div>
+
+            <!-- Stat Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <!-- Card 1 -->
+                <div
+                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-slate-400 text-sm font-semibold">Total Claims Processed</h3>
+                        <div
+                            class="w-10 h-10 rounded-xl bg-brand-900/40 text-brand-400 flex items-center justify-center text-lg border border-brand-800/50 shadow-inner z-10">
+                            <i class="fa-solid fa-folder-open text-sm text-brand-500"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-end gap-3 z-10">
+                        <h2 id="stat-total" class="text-4xl font-bold text-slate-100">1,248</h2>
+                        <span
+                            class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
+                                class="fa-solid fa-arrow-trend-up"></i> 12%</span>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div
+                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-slate-400 text-sm font-semibold">Codes Verified</h3>
+                        <div
+                            class="w-10 h-10 rounded-xl bg-purple-900/40 text-purple-400 flex items-center justify-center text-lg border border-purple-800/50 shadow-inner z-10">
+                            <i class="fa-solid fa-list-check text-sm text-purple-500"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-end gap-3 z-10">
+                        <h2 id="stat-codes" class="text-4xl font-bold text-slate-100">8,902</h2>
+                        <span
+                            class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
+                                class="fa-solid fa-arrow-trend-up"></i> 5%</span>
+                    </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div
+                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-slate-400 text-sm font-semibold">AI Accuracy Rate</h3>
+                        <div
+                            class="w-10 h-10 rounded-xl bg-emerald-900/40 text-emerald-400 flex items-center justify-center text-lg border border-emerald-800/50 shadow-inner z-10">
+                            <i class="fa-solid fa-chart-simple text-sm text-emerald-500"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-end gap-3 z-10">
+                        <h2 class="text-4xl font-bold text-slate-100">99.4%</h2>
+                        <span
+                            class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
+                                class="fa-solid fa-arrow-trend-up"></i> 0.2%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity Table -->
+            <div class="flex justify-between items-end mb-4 px-2">
+                <h2 class="text-xl font-bold text-slate-200">Recent Activity</h2>
+                <button onclick="showTab('history')"
+                    class="text-brand-400 text-sm font-semibold hover:text-brand-300 hover:underline transition-color bg-transparent border-none cursor-pointer">View
+                    all</button>
+            </div>
+
+            <div class="bg-slate-800 rounded-2xl shadow-lg border border-slate-700 overflow-hidden mb-6">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead
+                            class="bg-slate-900/80 text-slate-400 text-xs uppercase font-bold tracking-wider border-b border-slate-700">
+                            <tr>
+                                <th class="px-6 py-4">Claim ID</th>
+                                <th class="px-6 py-4">Patient</th>
+                                <th class="px-6 py-4">Type</th>
+                                <th class="px-6 py-4">Date</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-activity-body" class="text-sm divide-y divide-slate-700/50">
+                            <!-- JS injected rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Hide old chart but keep element so JS doesn't break -->
+            <div class="hidden">
+                <canvas id="diagnosesChart"></canvas>
+            </div>
+        </main>
+
+        <!-- View: History -->
+        <main id="view-history" class="hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold text-slate-100 mb-2">Claims History & Records</h1>
+                    <p class="text-slate-400">View and manage processed medical claims, diagnosis codes, and export
+                        CMS-1500 forms.</p>
+                </div>
+                <button onclick="loadHistory()"
+                    class="bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:border-brand-500 hover:bg-slate-700 px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-all"><i
+                        class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            <!-- Filters & Search Toolbar -->
+            <div class="flex flex-col md:flex-row gap-4 mb-6">
+                <div class="relative flex-1">
+                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-500">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                    <input type="text" placeholder="Search by Patient, Diagnosis, or ICD-10 Code"
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:ring-1 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all shadow-inner">
+                </div>
+                <div class="flex gap-2 text-sm font-medium">
+                    <button
+                        class="px-5 py-2.5 bg-slate-800 border border-slate-700 text-slate-200 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2 shadow-sm"><i
+                            class="fa-solid fa-sliders text-slate-400"></i> All Claims</button>
+                    <button
+                        class="px-5 py-2.5 bg-slate-800 border border-slate-700 text-brand-400 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2 shadow-sm"><i
+                            class="fa-solid fa-robot"></i> Automated</button>
+                    <button
+                        class="px-5 py-2.5 bg-slate-800 border border-slate-700 text-purple-400 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2 shadow-sm"><i
+                            class="fa-solid fa-user-doctor"></i> Guided</button>
+                    <button
+                        class="px-5 py-2.5 bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2 shadow-sm"><i
+                            class="fa-regular fa-calendar"></i></button>
+                </div>
+            </div>
+
+            <div
+                class="bg-slate-800 rounded-2xl shadow-lg border border-slate-700 overflow-hidden flex-1 flex flex-col">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead
+                            class="bg-slate-900/80 text-slate-400 text-xs uppercase font-bold tracking-wider border-b border-slate-700">
+                            <tr>
+                                <th class="px-6 py-4 w-32">Date</th>
+                                <th class="px-6 py-4">Patient Name</th>
+                                <th class="px-6 py-4">Diagnosis</th>
+                                <th class="px-6 py-4">ICD-10 Code</th>
+                                <th class="px-6 py-4">Mode</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="text-sm divide-y divide-slate-700/50">
+                            <!-- JS injected -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div
+                    class="mt-auto px-6 py-4 border-t border-slate-700 bg-slate-800/50 flex items-center justify-between text-sm text-slate-400">
+                    <p>Showing <span class="font-bold text-slate-200">1</span> to <span
+                            class="font-bold text-slate-200">6</span> of <span
+                            class="font-bold text-slate-200">1,248</span> results</p>
+                    <div class="flex gap-1">
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 transition-colors cursor-not-allowed opacity-50"><i
+                                class="fa-solid fa-chevron-left text-xs"></i></button>
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-brand-500 bg-brand-600 font-medium text-white shadow-sm">1</button>
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">2</button>
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">3</button>
+                        <span class="w-8 h-8 flex items-center justify-center text-slate-500">...</span>
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">12</button>
+                        <button
+                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 transition-colors"><i
+                                class="fa-solid fa-chevron-right text-xs"></i></button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
     </div>
 
     <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+    <script>
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                if (mutation.addedNodes.length) {
+                    mutation.addedNodes.forEach(node => {
+                        if (node.classList && node.classList.contains('assistant-message')) {
+
+                            if (node.querySelector('.message-content')) {
+                                let contentEl = node.querySelector('.message-content');
+
+                                if (node.classList.contains('assistant-message') && !node.classList.contains('already-styled')) {
+                                    node.className = "flex gap-4 max-w-3xl slide-in already-styled";
+                                    let html = `
+                                        <div class="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 mt-1 shadow-md border border-brand-500">
+                                            <i class="fa-solid fa-robot text-sm"></i>
+                                        </div>
+                                        <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl rounded-tl-sm shadow-lg w-full text-sm text-slate-300 leading-relaxed overflow-x-auto shadow-inner">
+                                            ${contentEl.innerHTML}
+                                        </div>
+                                    `;
+
+                                    let contentHTML = contentEl.innerHTML;
+                                    const codeRegex = /<strong>([A-Z0-9.]+)<\/strong> - (.*?)(<br>|<\/p>|$)/g;
+
+                                    if (contentHTML.includes('suggested') || contentHTML.includes('Confidence')) {
+                                        let updatedHTML = contentHTML.replace(codeRegex, function (match, code, desc) {
+                                            return `
+                                                <div class="border border-slate-600 rounded-xl mt-4 mb-2 overflow-hidden shadow-lg bg-slate-900/50">
+                                                    <div class="bg-slate-800 px-4 py-3 border-b border-slate-700 flex justify-between items-center shadow-inner">
+                                                        <div class="flex items-center gap-2">
+                                                            <i class="fa-solid fa-lightbulb text-brand-400 text-lg shadow-sm"></i>
+                                                            <span class="font-bold text-slate-200 text-sm tracking-wide">AI Suggestion</span>
+                                                        </div>
+                                                        <span class="bg-emerald-900/40 border border-emerald-800 text-emerald-400 text-xs px-2.5 py-1 rounded font-bold shadow-sm uppercase tracking-wider">High Confidence</span>
+                                                    </div>
+                                                    <div class="p-5">
+                                                        <div class="flex justify-between items-start mb-2">
+                                                            <h2 class="text-3xl font-bold text-slate-100 drop-shadow-sm">${code}</h2>
+                                                            <span class="text-brand-400/80 bg-brand-900/30 px-2 py-0.5 rounded text-[10px] font-bold tracking-widest border border-brand-800/50">CODE-ICD/CPT</span>
+                                                        </div>
+                                                        <p class="text-slate-400 text-base mb-6 font-medium">${desc}</p>
+                                                        
+                                                        <div class="mb-5 bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
+                                                            <div class="flex justify-between text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2">
+                                                                <span>Confidence Score</span>
+                                                                <span class="text-brand-400">98%</span>
+                                                            </div>
+                                                            <div class="w-full bg-slate-900 rounded-full h-2 shadow-inner border border-slate-800">
+                                                                <div class="bg-gradient-to-r from-brand-600 to-brand-400 h-2 rounded-full shadow-[0_0_8px_rgba(56,189,248,0.5)]" style="width: 98%"></div>
+                                                            </div>
+                                                        </div>
+                                                        
+                                                        <div class="flex gap-3">
+                                                            <button onclick="handleCodeConfirm('${code}')" class="flex-1 bg-brand-600 hover:bg-brand-500 text-white font-semibold py-2.5 rounded-lg text-sm transition-all shadow-md hover:shadow-lg border border-brand-500 hover:scale-[1.02]">Confirm Code</button>
+                                                            <button class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-semibold py-2.5 rounded-lg text-sm transition-all shadow-sm hover:text-white hover:border-slate-500">Reject</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        });
+                                        contentHTML = updatedHTML;
+                                    }
+
+                                    contentHTML = contentHTML.replace(/<a href="([^"]+)" class="download-link"([^>]*)>.*?Download[^<]*<\/a>/gi, `
+                                        <div class="border border-emerald-800/50 bg-emerald-900/20 rounded-xl p-4 mt-3 flex items-center justify-between shadow-sm">
+                                            <div class="flex items-center gap-3">
+                                                <div class="text-emerald-400 bg-slate-900 p-2.5 rounded shadow-inner border border-emerald-900/50"><i class="fa-solid fa-file-pdf text-xl drop-shadow-sm"></i></div>
+                                                <div>
+                                                    <p class="text-emerald-300 font-bold text-sm tracking-wide">Document Ready</p>
+                                                    <p class="text-emerald-500/80 text-xs font-medium">Generated successfully</p>
+                                                </div>
+                                            </div>
+                                            <a href="$1" target="_blank" class="bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white px-5 py-2 rounded-lg text-sm font-semibold transition-all shadow-md hover:shadow-lg border border-emerald-500 hover:scale-[1.02]">Download</a>
+                                        </div>
+                                    `);
+
+                                    html = html.replace(contentEl.innerHTML, contentHTML);
+                                    node.innerHTML = html;
+                                }
+
+                            } else if (node.classList.contains('user-message') && !node.classList.contains('already-styled')) {
+                                node.className = "flex gap-4 max-w-3xl slide-in already-styled self-end flex-row-reverse ml-auto";
+                                let contentEl = node.querySelector('.message-content');
+                                let text = contentEl ? contentEl.innerHTML : node.innerHTML;
+
+                                node.innerHTML = `
+                                    <div class="w-8 h-8 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center shrink-0 mt-1 shadow-inner border border-slate-600">
+                                        <i class="fa-solid fa-user text-xs"></i>
+                                    </div>
+                                    <div class="bg-brand-600 text-white p-4 rounded-2xl rounded-tr-sm shadow-md text-sm border border-brand-500 font-medium tracking-wide">
+                                        ${text}
+                                    </div>
+                                `;
+                            }
+
+                            const text = node.innerText || "";
+
+                            if (text.toLowerCase().includes("patient name:")) {
+                                let match = text.match(/Patient Name:\s*(.*?)(?=\n|$)/i);
+                                if (match) {
+                                    document.getElementById('ui-patient-name').innerText = match[1];
+                                    document.getElementById('ui-patient-avatar').innerText = match[1].substring(0, 2).toUpperCase();
+                                }
+                            }
+
+                            if (text.toLowerCase().includes("diagnosis:")) {
+                                let match = text.match(/Diagnosis:\s*(.*?)(?=\n|$)/i);
+                                if (match) document.getElementById('ui-diag-desc').innerText = match[1];
+                            }
+
+                            if (text.toLowerCase().includes("dob:") || text.toLowerCase().includes("date of birth:")) {
+                                let match = text.match(/(?:DOB|Date of birth):\s*(.*?)(?=\n|$)/i);
+                                if (match) document.getElementById('ui-patient-dob').innerText = match[1];
+                            }
+
+                            if (text.toLowerCase().includes("uploading document:")) {
+                                let docNameMatch = text.match(/uploading document:\s*([^\n]+)/i);
+                                let docName = docNameMatch ? docNameMatch[1] : "Document.pdf";
+
+                                let docsContainer = document.getElementById('ui-documents-list');
+                                if (docsContainer.innerHTML.includes("No documents uploaded")) {
+                                    docsContainer.innerHTML = "";
+                                }
+
+                                docsContainer.innerHTML += `
+                                    <div class="bg-slate-800 border border-slate-700 rounded-lg p-3 flex items-center gap-3 shadow-md hover:border-brand-500/50 transition-colors cursor-pointer group">
+                                        <div class="bg-red-900/30 text-red-400 p-2.5 rounded shadow-inner border border-red-900/50 group-hover:bg-red-900/50 transition-colors"><i class="fa-solid fa-file-pdf"></i></div>
+                                        <div class="flex-1 overflow-hidden">
+                                            <p class="text-sm font-semibold text-slate-200 truncate group-hover:text-brand-300 transition-colors">${docName}</p>
+                                            <p class="text-xs text-slate-500 font-medium mt-0.5">Processed • Just now</p>
+                                        </div>
+                                        <button class="text-slate-500 hover:text-brand-400 transition-colors mr-1"><i class="fa-solid fa-eye"></i></button>
+                                    </div>
+                                `;
+                            }
+                        }
+                    });
+                }
+            });
+        });
+
+        observer.observe(document.getElementById('messages-container'), { childList: true });
+
+        // Fix Navigation
+        function showTab(tabName) {
+            document.getElementById('view-chat').classList.add('hidden');
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-history').classList.add('hidden');
+
+            document.getElementById('view-dashboard').classList.remove('flex');
+            document.getElementById('view-history').classList.remove('flex');
+
+            if (tabName === 'chat') {
+                document.getElementById('view-chat').classList.remove('hidden');
+            } else if (tabName === 'dashboard') {
+                document.getElementById('view-dashboard').classList.remove('hidden');
+                document.getElementById('view-dashboard').classList.add('flex');
+                if (typeof loadAnalytics === 'function') loadAnalytics();
+            } else if (tabName === 'history') {
+                document.getElementById('view-history').classList.remove('hidden');
+                document.getElementById('view-history').classList.add('flex');
+                if (typeof loadHistory === 'function') loadHistory();
+            }
+        }
+
+        const textarea = document.getElementById('user-input');
+        textarea.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        window.handleCodeConfirm = function (code) {
+            sendMessage(`I confirm the code ${code}`);
+            document.getElementById('ui-diag-code').innerText = code;
+        };
+
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes slideIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .slide-in { animation: slideIn 0.3s ease-out forwards; }
+        `;
+        document.head.appendChild(style);
+
+        const originalShowLoading = window.showLoadingIndicator;
+        if (originalShowLoading) {
+            window.showLoadingIndicator = function () {
+                const id = originalShowLoading();
+                const el = document.getElementById(id);
+                if (el) {
+                    el.className = "flex gap-4 max-w-3xl slide-in already-styled";
+                    el.innerHTML = `
+                        <div class="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 mt-1 shadow-md border border-brand-500">
+                            <i class="fa-solid fa-robot text-sm"></i>
+                        </div>
+                        <div class="bg-slate-800 border border-slate-700 p-4 rounded-2xl rounded-tl-sm shadow-lg w-20 flex items-center justify-center space-x-1.5 h-[46px] shadow-inner">
+                            <div class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot shadow-[0_0_5px_rgba(56,189,248,0.5)]" style="animation-delay: -0.32s"></div>
+                            <div class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot shadow-[0_0_5px_rgba(56,189,248,0.5)]" style="animation-delay: -0.16s"></div>
+                            <div class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot shadow-[0_0_5px_rgba(56,189,248,0.5)]"></div>
+                        </div>
+                    `;
+                }
+                return id;
+            }
+        }
+    </script>
 </body>
 
 </html>

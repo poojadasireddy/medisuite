@@ -19,7 +19,7 @@ class MediSuiteGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("MediSuite - AI Medical Coding")
-        self.root.geometry("1200x800")  # Larger window
+        self.root.geometry("1000x700")  # Slightly smaller initial window
         self.root.configure(bg="#0f172a")  # Dark navy background
         
         # Set app icon if available
@@ -45,7 +45,11 @@ class MediSuiteGUI:
             api_key = "dummy-key-for-testing"
         
         llm = MistralImplementation(api_key=api_key)
-        self.agent = MedicalCodingAgent(llm=llm)
+        self.agent = MedicalCodingAgent(
+            llm=llm,
+            tesseract_cmd=r'C:\Program Files\Tesseract-OCR\tesseract.exe',
+            poppler_path=r'C:\poppler\poppler-24.08.0\Library\bin'
+        )
         self.agent_output_lock = threading.Lock()
         self.conversation_thread = None
         self.user_input_ready = threading.Event()
@@ -253,14 +257,14 @@ class MediSuiteGUI:
             font=('Segoe UI', 11),
             bg="#0f172a",
             fg="#f1f5f9",
-            height=24,
+            height=15,  # Reduced from 24 to leave room for input on smaller screens
             state=tk.DISABLED,
             relief=tk.FLAT,
             bd=0,
-            padx=25,
-            pady=25,
-            spacing1=10,
-            spacing3=10,
+            padx=15,
+            pady=15,
+            spacing1=5,
+            spacing3=5,
             insertbackground="#06b6d4"
         )
         self.history.pack(fill=tk.BOTH, expand=True)
@@ -428,7 +432,11 @@ class MediSuiteGUI:
             # Reset agent state (Fixed: reinitialize with LLM)
             api_key = os.getenv('MISTRAL_API_KEY', 'dummy-key-for-testing')
             llm = MistralImplementation(api_key=api_key)
-            self.agent = MedicalCodingAgent(llm=llm)
+            self.agent = MedicalCodingAgent(
+                llm=llm,
+                tesseract_cmd=r'C:\Program Files\Tesseract-OCR\tesseract.exe',
+                poppler_path=r'C:\poppler\poppler-24.08.0\Library\bin'
+            )
             self.agent.current_state = "greeting"
             
             # Reset conversation thread
@@ -731,12 +739,23 @@ def main():
     root.minsize(900, 600)
     
     # Center window on screen
-    window_width = 1100
-    window_height = 750
+    window_width = 1000
+    window_height = 700
     screen_width = root.winfo_screenwidth()
     screen_height = root.winfo_screenheight()
+    
+    # Ensure window doesn't exceed screen size
+    if window_height > screen_height:
+        window_height = screen_height - 100
+    if window_width > screen_width:
+        window_width = screen_width - 100
+        
     center_x = int(screen_width/2 - window_width/2)
     center_y = int(screen_height/2 - window_height/2)
+    
+    # Use max() to ensure window decorations stay visible
+    center_y = max(0, center_y - 20)
+    
     root.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
     
     app = MediSuiteGUI(root)

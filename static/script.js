@@ -20,8 +20,11 @@ function loadAnalytics() {
     fetch('/api/analytics')
         .then(response => response.json())
         .then(data => {
-            document.getElementById('stat-total').innerText = data.total_claims;
-            document.getElementById('stat-savings').innerText = data.savings;
+            const statTotalEl = document.getElementById('stat-total');
+            if (statTotalEl) statTotalEl.innerText = data.total_claims;
+
+            const statSavingsEl = document.getElementById('stat-savings');
+            if (statSavingsEl) statSavingsEl.innerText = data.savings;
 
             // Render Chart.js
             const labels = data.top_diagnoses.map(d => d.diagnosis);
@@ -69,6 +72,63 @@ function loadAnalytics() {
             });
         })
         .catch(err => console.error("Error loading analytics:", err));
+
+    // Also fetch recent history for the dashboard table
+    fetch('/api/history')
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('dashboard-activity-body');
+            if (!tbody) return;
+            tbody.innerHTML = ''; // clear existing
+
+            const recent = data.slice(0, 5); // display top 5
+
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-500 font-medium">No recent activity found.</td></tr>';
+                return;
+            }
+
+            recent.forEach(row => {
+                const dateParts = row.timestamp.split(' ')[0].split('-');
+                const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+                const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+                const initials = row.patient_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+
+                let statusBadge = `<span class="bg-emerald-900/40 text-emerald-400 border border-emerald-800/50 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase">Completed</span>`;
+                if (row.diagnosis.toLowerCase().includes('diabetes')) statusBadge = `<span class="bg-indigo-900/40 text-indigo-400 border border-indigo-800/50 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase">Processing</span>`;
+                if (row.diagnosis.toLowerCase().includes('pain') || row.diagnosis.toLowerCase().includes('hypertension')) statusBadge = `<span class="bg-orange-900/40 text-orange-400 border border-orange-800/50 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase">Ready for Review</span>`;
+                if (row.diagnosis.toLowerCase().includes('bronchitis')) statusBadge = `<span class="bg-red-900/40 text-red-400 border border-red-800/50 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase">Flagged</span>`;
+
+                // Assign a distinct color based on the first initial
+                const colors = ['0284c7', '334155', '6b21a8', '064e3b', 'b45309', 'be123c'];
+                const colorHex = colors[(initials.charCodeAt(0) || 0) % colors.length];
+
+                const tr = `
+                    <tr class="hover:bg-slate-800/50 transition-colors group">
+                        <td class="px-6 py-4 text-slate-300 font-semibold">#CLM-2023-${String(row.id).padStart(3, '0')}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center font-bold text-xs border border-slate-600 shadow-sm relative overflow-hidden">
+                                     <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(row.patient_name)}&background=${colorHex}&color=fff&bold=true" class="absolute w-full h-full object-cover">
+                                </div>
+                                <span class="text-slate-200 font-medium">${row.patient_name}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-slate-400 truncate max-w-[150px]">${row.diagnosis}</td>
+                        <td class="px-6 py-4 text-slate-400 font-medium whitespace-normal">${formattedDate}</td>
+                        <td class="px-6 py-4">
+                            ${statusBadge}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <button onclick="showTab('history')" class="text-brand-400 font-semibold hover:text-brand-300 transition-colors bg-transparent border-none cursor-pointer">Details</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += tr;
+            });
+        })
+        .catch(err => console.error("Error loading dashboard history:", err));
 }
 
 // History
@@ -85,15 +145,44 @@ function loadHistory() {
             }
 
             data.forEach(row => {
-                const date = row.timestamp.split(' ')[0];
+                const dateParts = row.timestamp.split(' ')[0].split('-');
+                // Format date manually as 'Oct 24, 2023', assuming YYYY-MM-DD
+                const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+                const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+                // Get initials for Avatar
+                const initials = row.patient_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+
+                // Determine Mode style
+                let modeStyle = row.mode.toLowerCase() === 'automated'
+                    ? `<span class="flex items-center gap-1.5 text-brand-400 font-medium"><i class="fa-solid fa-robot text-xs"></i> Automated</span>`
+                    : `<span class="flex items-center gap-1.5 text-purple-400 font-medium"><i class="fa-solid fa-user-doctor text-xs"></i> Guided</span>`;
+
+                // Mock status based on arbitrary facts for visual fidelity to mockup
+                let statusBadge = `<span class="bg-emerald-900/40 text-emerald-400 border border-emerald-800/50 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide">Approved</span>`;
+                if (row.diagnosis.toLowerCase().includes('diabetes')) statusBadge = `<span class="bg-orange-900/40 text-orange-400 border border-orange-800/50 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide">Pending</span>`;
+                if (row.diagnosis.toLowerCase().includes('pain')) statusBadge = `<span class="bg-slate-700/50 text-slate-300 border border-slate-600/50 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide">Rejected</span>`;
+
                 const tr = `
-                    <tr>
-                        <td>#${row.id}</td>
-                        <td>${date}</td>
-                        <td>${row.patient_name}</td>
-                        <td>${row.diagnosis}</td>
-                        <td><span class="badge badge-primary">${row.icd_code}</span></td>
-                        <td>${row.mode}</td>
+                    <tr class="hover:bg-slate-800/50 transition-colors group">
+                        <td class="px-6 py-4 text-slate-300 text-sm font-medium whitespace-normal">${formattedDate}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-brand-900/50 text-brand-400 flex items-center justify-center font-bold text-xs border border-brand-800 shadow-sm">${initials}</div>
+                                <span class="font-bold text-slate-200">${row.patient_name}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-slate-400 font-medium whitespace-normal max-w-[200px]">${row.diagnosis}</td>
+                        <td class="px-6 py-4">
+                            <span class="bg-slate-800 text-slate-300 border border-slate-700 px-2 py-1 rounded text-xs font-bold shadow-sm">${row.icd_code}</span>
+                        </td>
+                        <td class="px-6 py-4">${modeStyle}</td>
+                        <td class="px-6 py-4">${statusBadge}</td>
+                        <td class="px-6 py-4 text-center">
+                            <button class="w-8 h-8 rounded-full bg-slate-800 hover:bg-brand-600 text-slate-400 hover:text-white transition-all shadow-sm border border-slate-700 hover:border-brand-500 group-hover:shadow-md flex items-center justify-center mx-auto" title="Download CMS-1500 Form">
+                                <i class="fa-solid fa-download text-xs"></i>
+                            </button>
+                        </td>
                     </tr>`;
                 tbody.innerHTML += tr;
             });
