@@ -31,14 +31,15 @@ class MistralImplementation(LLMInterface):
             if self.api_key == "dummy-key":
                 return "I am in demo mode (dummy API key). Please set a valid MISTRAL_API_KEY to generate real responses."
 
+            messages = list(conversation_history)
             # If a specific prompt is provided, prepend it as a system message
             if specific_prompt:
-                conversation_history.insert(0, {"role": "system", "content": specific_prompt})
+                messages.insert(0, {"role": "system", "content": specific_prompt})
 
             # Use the Mistral client to generate a response
             chat_response = self.client.chat.complete(
                 model=self.model,
-                messages=conversation_history
+                messages=messages
             )
 
             # Extract and return the content of the response

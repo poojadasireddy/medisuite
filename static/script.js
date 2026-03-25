@@ -1,3 +1,34 @@
+// Global State
+let currentRegionMode = 'US';
+
+function setRegionMode(mode) {
+    currentRegionMode = mode;
+    const btnUs = document.getElementById('btn-mode-us');
+    const btnAbroad = document.getElementById('btn-mode-abroad');
+
+    if (mode === 'US') {
+        btnUs.className = "bg-brand-600 text-white px-3 py-1.5 rounded-md text-[11px] font-bold shadow-sm transition-all focus:outline-none";
+        btnAbroad.className = "text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-md text-[11px] font-bold transition-all focus:outline-none";
+        addMessageToChat('assistant', "System region changed to <strong>US Mode</strong> (Generating CMS-1500 PDF).");
+    } else {
+        btnAbroad.className = "bg-purple-600 text-white px-3 py-1.5 rounded-md text-[11px] font-bold shadow-sm transition-all focus:outline-none";
+        btnUs.className = "text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-md text-[11px] font-bold transition-all focus:outline-none";
+        addMessageToChat('assistant', "System region changed to <strong>Abroad Mode</strong> (Generating Medical Summary PDF).");
+    }
+}
+
+// Background Realtime Polling
+setInterval(() => {
+    const dashActive = document.getElementById('view-dashboard').style.display !== 'none' && !document.getElementById('view-dashboard').classList.contains('hidden');
+    const histActive = document.getElementById('view-history').style.display !== 'none' && !document.getElementById('view-history').classList.contains('hidden');
+    if (dashActive) {
+        loadAnalytics();
+    }
+    if (histActive) {
+        loadHistory();
+    }
+}, 5000);
+
 // Navigation
 function showTab(tabName) {
     // Hide all views
@@ -163,6 +194,8 @@ function loadHistory() {
                 if (row.diagnosis.toLowerCase().includes('diabetes')) statusBadge = `<span class="bg-orange-900/40 text-orange-400 border border-orange-800/50 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide">Pending</span>`;
                 if (row.diagnosis.toLowerCase().includes('pain')) statusBadge = `<span class="bg-slate-700/50 text-slate-300 border border-slate-600/50 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide">Rejected</span>`;
 
+                const safeName = row.patient_name.replace(/ /g, '_');
+
                 const tr = `
                     <tr class="hover:bg-slate-800/50 transition-colors group">
                         <td class="px-6 py-4 text-slate-300 text-sm font-medium whitespace-normal">${formattedDate}</td>
@@ -179,7 +212,7 @@ function loadHistory() {
                         <td class="px-6 py-4">${modeStyle}</td>
                         <td class="px-6 py-4">${statusBadge}</td>
                         <td class="px-6 py-4 text-center">
-                            <button class="w-8 h-8 rounded-full bg-slate-800 hover:bg-brand-600 text-slate-400 hover:text-white transition-all shadow-sm border border-slate-700 hover:border-brand-500 group-hover:shadow-md flex items-center justify-center mx-auto" title="Download CMS-1500 Form">
+                            <button onclick="window.open('/download/claim_${safeName}.pdf', '_blank')" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-brand-600 text-slate-400 hover:text-white transition-all shadow-sm border border-slate-700 hover:border-brand-500 group-hover:shadow-md flex items-center justify-center mx-auto" title="Download CMS-1500 Form">
                                 <i class="fa-solid fa-download text-xs"></i>
                             </button>
                         </td>
@@ -191,6 +224,28 @@ function loadHistory() {
 }
 
 // Chat Functionality
+function resetChat() {
+    const chatBox = document.getElementById('messages-container');
+    chatBox.innerHTML = '';
+    const loadingId = showLoadingIndicator();
+
+    fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+        .then(response => response.json())
+        .then(data => {
+            removeMessage(loadingId);
+            if (data.response) {
+                addMessageToChat('assistant', formatResponse(data.response));
+            } else {
+                addMessageToChat('assistant', 'Chat session has been reset.');
+            }
+        })
+        .catch(err => {
+            removeMessage(loadingId);
+            console.error("Error resetting chat:", err);
+            addMessageToChat('assistant', 'Error resetting chat session.');
+        });
+}
+
 function sendMessage(text = null) {
     const inputField = document.getElementById('user-input');
     const messageText = text || inputField.value.trim();
@@ -210,7 +265,7 @@ function sendMessage(text = null) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ message: messageText })
+        body: JSON.stringify({ message: messageText, region_mode: currentRegionMode })
     })
         .then(response => response.json())
         .then(data => {
@@ -295,6 +350,7 @@ function handleFileUpload(input) {
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('region_mode', currentRegionMode);
 
     const loadingId = showLoadingIndicator();
 
@@ -308,7 +364,33 @@ function handleFileUpload(input) {
             if (data.error) {
                 addMessageToChat('assistant', 'Upload failed: ' + data.error);
             } else {
-                addMessageToChat('assistant', formatResponse(data.response));
+                let formattedResponse = formatResponse(data.response);
+                let downloadHtml = '';
+
+                if (data.claim_pdf) {
+                    downloadHtml += `<a href="${data.claim_pdf}" class="download-link" target="_blank"><i class="fa-solid fa-file-pdf"></i> Download Claim PDF</a> `;
+                } else if (data.download_link) {
+                    downloadHtml += `<a href="${data.download_link}" class="download-link" target="_blank"><i class="fa-solid fa-file-pdf"></i> Download Claim PDF</a> `;
+                }
+
+                if (data.report_pdf) {
+                    downloadHtml += `<a href="${data.report_pdf}" class="download-link" target="_blank" style="border-color: #f59e0b; color: #f59e0b; background-color: rgba(245, 158, 11, 0.1); margin-left: 10px;"><i class="fa-solid fa-file-lines"></i> Download Summary Report</a>`;
+                }
+
+                if (downloadHtml) {
+                    formattedResponse += `<br><br><div style="display: flex; flex-wrap: wrap; gap: 10px;">${downloadHtml}</div>`;
+                }
+
+                addMessageToChat('assistant', formattedResponse);
+
+                if (data.claim_details) {
+                    triggerDatabaseSave(
+                        data.claim_details.patient_name,
+                        data.claim_details.diagnosis,
+                        data.claim_details.icd_code,
+                        data.claim_details.mode
+                    );
+                }
             }
         })
         .catch(error => {

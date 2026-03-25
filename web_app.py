@@ -77,6 +77,7 @@ def index():
 def chat():
     data = request.json
     user_input = data.get('message', '')
+    region_mode = data.get('region_mode', 'US')
     
     if not user_input:
         return jsonify({'error': 'No message provided'}), 400
@@ -96,27 +97,23 @@ def chat():
         response_text = "\n\n".join(output_buffer)
         
         # Check for generated files
-        download_link = None
+        claim_pdf = None
+        report_pdf = None
         claim_details = None
         
         if "saved it as" in response_text or "generated" in response_text or "claim form" in response_text:
             import re
-            # Extract filenames that end in .pdf, possibly surrounded by quotes
             pdf_matches = re.findall(r"['\"]?([\w\s._-]+\.pdf)['\"]?", response_text)
             
             if pdf_matches:
-                download_link = f"/download/{pdf_matches[0]}"
-                # Extract first two if available (claim + summary)
+                if len(pdf_matches) >= 1:
+                    claim_pdf = f"/download/{pdf_matches[0]}"
                 if len(pdf_matches) >= 2:
-                    # For now the UI might only support one download_link, 
-                    # but we could append them or use a different format.
-                    # Let's just make sure the claim is there.
-                    pass
+                    report_pdf = f"/download/{pdf_matches[1]}"
                 
                 # Extract claim details for DB if available
                 if hasattr(agent, 'patient_info') and hasattr(agent, 'matched_icd10_codes') and agent.matched_icd10_codes:
                     patient_name = agent.patient_info.get('name', 'Unknown')
-                    # Get primary diagnosis
                     diagnosis = agent.matched_icd10_codes[0].get('disease', 'Unknown') if agent.matched_icd10_codes else 'Unknown'
                     icd_code = agent.matched_icd10_codes[0].get('code', 'N/A') if agent.matched_icd10_codes else 'N/A'
                     
@@ -129,7 +126,8 @@ def chat():
 
         return jsonify({
             'response': response_text,
-            'download_link': download_link,
+            'claim_pdf': claim_pdf if region_mode == 'US' else None,
+            'report_pdf': report_pdf if region_mode == 'Abroad' else None,
             'claim_details': claim_details
         })
         
@@ -162,7 +160,12 @@ def reset():
     session_id = session.get('session_id')
     if session_id and session_id in agent_sessions:
         del agent_sessions[session_id]
-    return jsonify({'message': 'Conversation reset'})
+        
+    session_data = get_agent()
+    return jsonify({
+        'message': 'Conversation reset',
+        'response': "\n\n".join(session_data['output'])
+    })
 
 @app.route('/api/upload', methods=['POST'])
 def upload_file():
@@ -170,6 +173,8 @@ def upload_file():
         return jsonify({'error': 'No file part'}), 400
     
     file = request.files['file']
+    region_mode = request.form.get('region_mode', 'US')
+    
     if file.filename == '':
         return jsonify({'error': 'No selected file'}), 400
         
@@ -205,18 +210,25 @@ def upload_file():
             if len(pdf_matches) >= 2:
                 report_pdf = f"/download/{pdf_matches[1]}"
             
-            # Extract claim details for DB saving (existing logic)
+            # Extract claim details for DB saving
             claim_details = None
-            if "Preview of claim details:" in response_text or "Here's a preview" in response_text:
-                # ... existing extraction logic ...
-                pass 
+            if hasattr(agent, 'patient_info') and hasattr(agent, 'matched_icd10_codes') and agent.matched_icd10_codes:
+                patient_name = agent.patient_info.get('name', 'Unknown')
+                diagnosis = agent.matched_icd10_codes[0].get('disease', 'Unknown') if agent.matched_icd10_codes else 'Unknown'
+                icd_code = agent.matched_icd10_codes[0].get('code', 'N/A') if agent.matched_icd10_codes else 'N/A'
+                
+                claim_details = {
+                    'patient_name': patient_name,
+                    'diagnosis': diagnosis,
+                    'icd_code': icd_code,
+                    'mode': 'Automated'
+                }
 
             return jsonify({
                 'response': response_text,
-                'download_link': claim_pdf,       # Backward compatibility
-                'claim_pdf': claim_pdf,
-                'report_pdf': report_pdf,
-                'claim_details': claim_details    # You might need to move the extraction logic here or keep it simple
+                'claim_pdf': claim_pdf if region_mode == 'US' else None,
+                'report_pdf': report_pdf if region_mode == 'Abroad' else None,
+                'claim_details': claim_details
             })
         except Exception as e:
             return jsonify({'error': str(e)}), 500

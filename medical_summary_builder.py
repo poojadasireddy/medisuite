@@ -10,7 +10,7 @@ class MedicalSummaryBuilder:
         self.filename_prefix = filename_prefix
         self.filename = None
 
-    def generate(self, patient_info, clinical_notes, icd_codes, cpt_codes):
+    def generate(self, patient_info, icd_codes, cpt_codes):
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         output_dir = "generated_claims"
         if not os.path.exists(output_dir):
@@ -35,29 +35,49 @@ class MedicalSummaryBuilder:
         story.append(Spacer(1, 12))
 
         # Patient Info Section
-        story.append(Paragraph("Patient Information", styles['Heading2']))
+        # Patient Info Section
+        story.append(Paragraph("Patient Demographics", styles['Heading2']))
         patient_data = [
             ["Name:", patient_info.get('name', 'N/A')],
             ["DOB:", patient_info.get('dob', 'N/A')],
             ["Gender:", patient_info.get('gender', 'N/A')],
-            ["Insurance:", patient_info.get('insurance', 'N/A')],
-            ["Policy ID:", patient_info.get('policy', 'N/A')]
+            ["Address:", patient_info.get('address', 'N/A')],
+            ["Phone:", patient_info.get('phone', 'N/A')]
         ]
-        t = Table(patient_data, colWidths=[100, 300])
-        t.setStyle(TableStyle([
-            ('FONTNAME', (0,0), (0,-1), 'Helvetica-Bold'),
-            ('BOTTOMPADDING', (0,0), (-1,-1), 6),
-        ]))
-        story.append(t)
-        story.append(Spacer(1, 20))
+        t1 = Table(patient_data, colWidths=[100, 300])
+        t1.setStyle(TableStyle([('FONTNAME', (0,0), (0,-1), 'Helvetica-Bold'), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
+        story.append(t1)
+        story.append(Spacer(1, 15))
 
-        # Clinical Notes
-        story.append(Paragraph("Clinical Documentation", styles['Heading2']))
-        story.append(Paragraph(str(clinical_notes), styles['BodyText']))
+        # Insurance Info
+        story.append(Paragraph("Insurance Details", styles['Heading2']))
+        ins_data = [
+            ["Provider:", patient_info.get('insurance', 'N/A')],
+            ["Policy ID:", patient_info.get('policy', 'N/A')],
+            ["Group Number:", patient_info.get('group', 'N/A')],
+            ["Prior Auth:", patient_info.get('prior_auth', 'N/A')]
+        ]
+        t2 = Table(ins_data, colWidths=[100, 300])
+        t2.setStyle(TableStyle([('FONTNAME', (0,0), (0,-1), 'Helvetica-Bold'), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
+        story.append(t2)
+        story.append(Spacer(1, 15))
+
+        # Provider & Facility Info
+        story.append(Paragraph("Provider & Facility Information", styles['Heading2']))
+        prov_data = [
+            ["Provider Name:", patient_info.get('provider_name', 'N/A')],
+            ["Provider NPI:", patient_info.get('provider_npi', 'N/A')],
+            ["Facility Name:", patient_info.get('facility_name', 'N/A')],
+            ["Facility Addr:", patient_info.get('facility_address', 'N/A')],
+            ["Service Date:", patient_info.get('service_date', 'N/A')]
+        ]
+        t3 = Table(prov_data, colWidths=[100, 300])
+        t3.setStyle(TableStyle([('FONTNAME', (0,0), (0,-1), 'Helvetica-Bold'), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
+        story.append(t3)
         story.append(Spacer(1, 20))
 
         # Coding Summary
-        story.append(Paragraph("Coding Summary", styles['Heading2']))
+        story.append(Paragraph("ICD-10 and CPT-4 Coding Summary", styles['Heading2']))
         
         # ICD-10
         if icd_codes:

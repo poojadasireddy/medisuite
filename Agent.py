@@ -635,7 +635,6 @@ class MedicalCodingAgent:
             summary_builder = MedicalSummaryBuilder()
             report_filename = summary_builder.generate(
                 self.patient_info,
-                self.clinical_notes,
                 self.matched_icd10_codes,
                 self.matched_cpt4_codes
             )
@@ -874,6 +873,11 @@ class MedicalCodingAgent:
                         self.current_state = "collecting_clinical_notes"
                         self.add_to_history("assistant", response)
                         self.send_message(response)
+                        
+                        # Automatically pipe the raw document text into the clinical extractor 
+                        # so the pipeline effortlessly computes the codes and generates the claim PDF.
+                        self.collect_clinical_notes(text)
+                        
                         return response
                 
             except Exception as e:

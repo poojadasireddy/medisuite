@@ -42,12 +42,18 @@ class CMS1500Filler:
 
         # DOB
         dob = patient_info.get('dob', '')
-        match = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', dob)
-        if match:
-            data['birth_mm'] = f"{int(match.group(1)):02d}"
-            data['birth_dd'] = f"{int(match.group(2)):02d}"
-            year = match.group(3)
-            data['birth_yy'] = year[-2:] if len(year) >= 2 else year
+        match_ymd = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', dob)
+        if match_ymd:
+            data['birth_yy'] = match_ymd.group(1)[-2:]
+            data['birth_mm'] = f"{int(match_ymd.group(2)):02d}"
+            data['birth_dd'] = f"{int(match_ymd.group(3)):02d}"
+        else:
+            match_mdy = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', dob)
+            if match_mdy:
+                data['birth_mm'] = f"{int(match_mdy.group(1)):02d}"
+                data['birth_dd'] = f"{int(match_mdy.group(2)):02d}"
+                year = match_mdy.group(3)
+                data['birth_yy'] = year[-2:] if len(year) >= 2 else year
 
         # Sex
         sex = patient_info.get('gender', '').lower()
