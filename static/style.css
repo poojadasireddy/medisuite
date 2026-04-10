@@ -102,9 +102,9 @@ body {
 }
 
 .nav-item.active {
-    background: linear-gradient(90deg, rgba(6, 182, 212, 0.1), transparent);
     color: var(--primary);
-    border-left: 3px solid var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: 0.25rem;
 }
 
 .nav-divider {

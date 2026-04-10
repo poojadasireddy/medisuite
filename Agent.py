@@ -144,17 +144,19 @@ class MedicalCodingAgent:
         """Add a message to the conversation history"""
         self.conversation_history.append({"role": role, "content": content})
     
-    def generate_llm_response(self, specific_prompt=None):
+    def generate_llm_response(self, specific_prompt=None, quiet=False):
         """Generate a response using the LLM interface."""
         try:
             response = self.llm.generate_response(self.conversation_history, specific_prompt)
-            self.add_to_history("assistant", response)
-            self.send_message(response)
+            if not quiet:
+                self.add_to_history("assistant", response)
+                self.send_message(response)
             return response
         except Exception as e:
             error_message = f"I apologize, but I encountered an error: {str(e)}. Please try again."
-            self.add_to_history("assistant", error_message)
-            self.send_message(error_message)
+            if not quiet:
+                self.add_to_history("assistant", error_message)
+                self.send_message(error_message)
             return error_message
     
     def collect_patient_info(self, user_input):
@@ -176,7 +178,7 @@ class MedicalCodingAgent:
         For any missing information, use null or empty string.
         """
         
-        response = self.generate_llm_response(system_prompt)
+        response = self.generate_llm_response(system_prompt, quiet=True)
         
         # Try to extract JSON from the response
         try:
@@ -229,7 +231,7 @@ class MedicalCodingAgent:
         """
         
         # Extract diagnoses
-        diagnoses_response = self.generate_llm_response(icd10_system_prompt)
+        diagnoses_response = self.generate_llm_response(icd10_system_prompt, quiet=True)
         
         # Try to parse diagnoses from the response
         extracted_diagnoses = []
@@ -273,7 +275,7 @@ class MedicalCodingAgent:
         """
         
         # Extract procedures
-        procedures_response = self.generate_llm_response(cpt4_system_prompt)
+        procedures_response = self.generate_llm_response(cpt4_system_prompt, quiet=True)
         
         # Try to parse procedures from the response
         extracted_procedures = []
@@ -522,7 +524,7 @@ class MedicalCodingAgent:
             Format your response as JSON with relevant keys and values.
             """
             
-            response = self.generate_llm_response(system_prompt)
+            response = self.generate_llm_response(system_prompt, quiet=True)
             
             # Try to extract JSON from the response
             try:
@@ -579,7 +581,7 @@ class MedicalCodingAgent:
         For any missing information, use null or empty string.
         """
         
-        patient_info_response = self.generate_llm_response(patient_info_prompt)
+        patient_info_response = self.generate_llm_response(patient_info_prompt, quiet=True)
         
         try:
             # Find JSON in the response
@@ -815,7 +817,7 @@ class MedicalCodingAgent:
             self.add_to_history("system", f"Extracted text from document:\n{text}")
             
             # Get structured information using GPT
-            response = self.generate_llm_response(system_prompt)
+            response = self.generate_llm_response(system_prompt, quiet=True)
             
             try:
                 # Find JSON in the response

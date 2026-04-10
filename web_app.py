@@ -23,6 +23,13 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # Initialize DB when server starts
 init_db()
 
+@app.after_request
+def add_header(response):
+    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '-1'
+    return response
+
 # Store agent instances: tokens -> agent
 # In a production app, use Redis or a database. For this local app, memory is fine.
 agent_sessions = {}
@@ -238,4 +245,5 @@ def download_file(filename):
     return send_from_directory(app.config['GENERATED_FOLDER'], filename, as_attachment=True)
 
 if __name__ == '__main__':
+    print("Forcing Flask watchdog restart to clear template cache...")
     app.run(debug=True, port=5000)

@@ -33,11 +33,23 @@ setInterval(() => {
 function showTab(tabName) {
     // Hide all views
     document.querySelectorAll('.view-section').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    // Reset all nav items to default Tailwind classes
+    const navItems = ['history', 'chat', 'dashboard'];
+    navItems.forEach(item => {
+        const el = document.getElementById('nav-' + item);
+        if (el) {
+            el.className = "nav-item hover:text-brand-400 transition-colors pb-1 border-b-2 border-transparent";
+        }
+    });
 
     // Show selected view
     document.getElementById('view-' + tabName).style.display = 'flex';
-    document.getElementById('nav-' + tabName).classList.add('active');
+
+    // Apply active Tailwind classes to selected nav item
+    const activeNav = document.getElementById('nav-' + tabName);
+    if (activeNav) {
+        activeNav.className = "nav-item active hover:text-brand-400 transition-colors pb-1 border-b-2 border-brand-500 text-brand-500";
+    }
 
     // Load data if needed
     if (tabName === 'dashboard') loadAnalytics();

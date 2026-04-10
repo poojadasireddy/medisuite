@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         tailwind.config = {
@@ -109,11 +109,13 @@
         </div>
 
         <div class="flex items-center gap-6">
-            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-                <button onclick="showTab('history')" class="hover:text-brand-400 transition-colors">Claims</button>
-                <button onclick="showTab('chat')"
-                    class="text-brand-500 border-b-2 border-brand-500 pb-1">Coding</button>
-                <button onclick="showTab('dashboard')" class="hover:text-brand-400 transition-colors">Dashboard</button>
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300 w-full md:w-auto">
+                <button id="nav-history" onclick="updateNavStyles('history'); showTab('history')"
+                    class="nav-item hover:text-brand-400 transition-colors pb-1 border-b-2 border-transparent text-slate-300">Claims</button>
+                <button id="nav-chat" onclick="updateNavStyles('chat'); showTab('chat')"
+                    class="nav-item active hover:text-brand-400 transition-colors pb-1 border-b-2 border-brand-500 text-brand-500">Coding</button>
+                <button id="nav-dashboard" onclick="updateNavStyles('dashboard'); showTab('dashboard')"
+                    class="nav-item hover:text-brand-400 transition-colors pb-1 border-b-2 border-transparent text-slate-300">Dashboard</button>
             </nav>
 
             <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-1">
@@ -143,7 +145,7 @@
     <div class="flex-1 overflow-hidden relative border-t border-slate-800">
 
         <!-- View: Chat (Main Interface) -->
-        <main id="view-chat" class="h-full flex flex-col lg:flex-row w-full bg-slate-900">
+        <main id="view-chat" class="view-section h-full flex flex-col lg:flex-row w-full bg-slate-900">
 
             <!-- Left Panel (Chat) -->
             <section
@@ -335,7 +337,7 @@
         </main>
 
         <!-- View: Dashboard -->
-        <main id="view-dashboard" class="hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
+        <main id="view-dashboard" class="view-section hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
 
             <!-- Welcome Banner -->
             <div
@@ -348,9 +350,9 @@
                     class="absolute -bottom-24 -right-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl rounded-full pointer-events-none">
                 </div>
 
-                <div class="relative z-10 space-y-3 mb-6 md:mb-0 max-w-xl">
-                    <h1 class="text-3xl font-bold text-slate-100">Welcome back, Dr. Smith</h1>
-                    <p class="text-slate-400 text-lg">Ready to process your medical claims and ICD-10 codes today?</p>
+                <div class="relative z-1 space-y-3 mb-6 md:mb-0 max-w-xl">
+                    <h1 class="text-3xl font-bold text-slate-100">Welcome back, Dr. Ayush</h1>
+                    <p class="text-slate-500 text-lg">Ready to process your medical claims and ICD-10 codes today?</p>
                 </div>
 
                 <div class="relative z-10 flex flex-col sm:flex-row gap-4 w-full md:w-auto mt-2">
@@ -364,10 +366,10 @@
             </div>
 
             <!-- Stat Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="flex mb-10">
                 <!-- Card 1 -->
                 <div
-                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    class="w-full md:w-80 bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
                     <div class="flex justify-between items-start mb-4">
                         <h3 class="text-slate-400 text-sm font-semibold">Total Claims Processed</h3>
                         <div
@@ -380,42 +382,6 @@
                         <span
                             class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
                                 class="fa-solid fa-arrow-trend-up"></i> 12%</span>
-                    </div>
-                </div>
-
-                <!-- Card 2 -->
-                <div
-                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
-                    <div class="flex justify-between items-start mb-4">
-                        <h3 class="text-slate-400 text-sm font-semibold">Codes Verified</h3>
-                        <div
-                            class="w-10 h-10 rounded-xl bg-purple-900/40 text-purple-400 flex items-center justify-center text-lg border border-purple-800/50 shadow-inner z-10">
-                            <i class="fa-solid fa-list-check text-sm text-purple-500"></i>
-                        </div>
-                    </div>
-                    <div class="flex items-end gap-3 z-10">
-                        <h2 id="stat-codes" class="text-4xl font-bold text-slate-100">8,902</h2>
-                        <span
-                            class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
-                                class="fa-solid fa-arrow-trend-up"></i> 5%</span>
-                    </div>
-                </div>
-
-                <!-- Card 3 -->
-                <div
-                    class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
-                    <div class="flex justify-between items-start mb-4">
-                        <h3 class="text-slate-400 text-sm font-semibold">AI Accuracy Rate</h3>
-                        <div
-                            class="w-10 h-10 rounded-xl bg-emerald-900/40 text-emerald-400 flex items-center justify-center text-lg border border-emerald-800/50 shadow-inner z-10">
-                            <i class="fa-solid fa-chart-simple text-sm text-emerald-500"></i>
-                        </div>
-                    </div>
-                    <div class="flex items-end gap-3 z-10">
-                        <h2 class="text-4xl font-bold text-slate-100">99.4%</h2>
-                        <span
-                            class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
-                                class="fa-solid fa-arrow-trend-up"></i> 0.2%</span>
                     </div>
                 </div>
             </div>
@@ -456,7 +422,7 @@
         </main>
 
         <!-- View: History -->
-        <main id="view-history" class="hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
+        <main id="view-history" class="view-section hidden h-full flex-col w-full bg-slate-900 overflow-y-auto p-8">
             <div class="flex justify-between items-end mb-6">
                 <div>
                     <h1 class="text-3xl font-bold text-slate-100 mb-2">Claims History & Records</h1>
@@ -521,30 +487,13 @@
                     <p>Showing <span class="font-bold text-slate-200">1</span> to <span
                             class="font-bold text-slate-200">6</span> of <span
                             class="font-bold text-slate-200">1,248</span> results</p>
-                    <div class="flex gap-1">
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 transition-colors cursor-not-allowed opacity-50"><i
-                                class="fa-solid fa-chevron-left text-xs"></i></button>
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-brand-500 bg-brand-600 font-medium text-white shadow-sm">1</button>
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">2</button>
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">3</button>
-                        <span class="w-8 h-8 flex items-center justify-center text-slate-500">...</span>
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 font-medium transition-colors">12</button>
-                        <button
-                            class="w-8 h-8 flex items-center justify-center rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-200 transition-colors"><i
-                                class="fa-solid fa-chevron-right text-xs"></i></button>
-                    </div>
                 </div>
             </div>
         </main>
 
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=4"></script>
 
     <script>
         const observer = new MutationObserver((mutations) => {
@@ -752,6 +701,22 @@
                 }
                 return id;
             }
+        }
+    </script>
+    <script>
+        // Inline navigation handler to bypass external script caching
+        function updateNavStyles(activeTab) {
+            const tabs = ['history', 'chat', 'dashboard'];
+            tabs.forEach(tab => {
+                const el = document.getElementById('nav-' + tab);
+                if (el) {
+                    if (tab === activeTab) {
+                        el.className = "nav-item active hover:text-brand-400 transition-colors pb-1 border-b-2 border-brand-500 text-brand-500";
+                    } else {
+                        el.className = "nav-item hover:text-brand-400 transition-colors pb-1 border-b-2 border-transparent text-slate-300";
+                    }
+                }
+            });
         }
     </script>
 </body>
