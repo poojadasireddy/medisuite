@@ -56,6 +56,29 @@ class MedicalCodingAgent:
         if self.output_callback:
             self.output_callback(message)
     
+
+    def extract_json_from_response(self, text):
+        import re
+        import json
+        text = re.sub(r'```json\n?', '', text, flags=re.IGNORECASE)
+        text = re.sub(r'```\n?', '', text)
+        start_idx = -1
+        for i, c in enumerate(text):
+            if c in '{[':
+                start_idx = i
+                break
+        if start_idx == -1: return None
+        end_idx = -1
+        for i in range(len(text)-1, -1, -1):
+            if text[i] in '}]':
+                end_idx = i
+                break
+        if end_idx < start_idx: return None
+        try:
+            return json.loads(text[start_idx:end_idx+1])
+        except json.JSONDecodeError:
+            return None
+            
     def process_input(self, user_input):
         """Process a single user input and update state"""
         if not user_input:
@@ -143,6 +166,11 @@ class MedicalCodingAgent:
     def add_to_history(self, role, content):
         """Add a message to the conversation history"""
         self.conversation_history.append({"role": role, "content": content})
+        
+        # Enforce context limits so we don't blow up the API
+        if len(self.conversation_history) > 30:
+            # Keep system prompt (index 0) and the recent messages
+            self.conversation_history = [self.conversation_history[0]] + self.conversation_history[-29:]
     
     def generate_llm_response(self, specific_prompt=None, quiet=False):
         """Generate a response using the LLM interface."""
@@ -166,7 +194,7 @@ class MedicalCodingAgent:
         Extract patient information from the user's message. 
         Look for:
         - Full name
-        - Date of birth
+        - Date of birth (Format as YYYY-MM-DD)
         - Gender
         - Address (optional)
         - Phone number (optional)
@@ -182,13 +210,9 @@ class MedicalCodingAgent:
         
         # Try to extract JSON from the response
         try:
-            # Find JSON in the response
-            json_pattern = r'\{.*\}'
-            json_match = re.search(json_pattern, response, re.DOTALL)
+            extracted_info = self.extract_json_from_response(response)
             
-            if json_match:
-                json_str = json_match.group(0)
-                extracted_info = json.loads(json_str)
+            if extracted_info:
                 
                 # Update patient info with extracted data
                 for key, value in extracted_info.items():
@@ -236,11 +260,9 @@ class MedicalCodingAgent:
         # Try to parse diagnoses from the response
         extracted_diagnoses = []
         try:
-            # Find JSON array in the response
-            json_pattern = r'\[.*\]'
-            json_match = re.search(json_pattern, diagnoses_response, re.DOTALL)
-            if json_match:
-                extracted_diagnoses = json.loads(json_match.group(0))
+            parsed = self.extract_json_from_response(diagnoses_response)
+            if parsed and isinstance(parsed, list):
+                extracted_diagnoses = parsed
         except Exception:
             pass
             
@@ -528,13 +550,9 @@ class MedicalCodingAgent:
             
             # Try to extract JSON from the response
             try:
-                # Find JSON in the response
-                json_pattern = r'\{.*\}'
-                json_match = re.search(json_pattern, response, re.DOTALL)
+                additional_info = self.extract_json_from_response(response)
                 
-                if json_match:
-                    json_str = json_match.group(0)
-                    additional_info = json.loads(json_str)
+                if additional_info:
                     
                     # Update patient info with additional data
                     for key, value in additional_info.items():
@@ -560,7 +578,7 @@ class MedicalCodingAgent:
         patient_info_prompt = """
         Extract patient information and claim details from the text. Look for:
         - Full name
-        - Date of birth
+        - Date of birth (Format as YYYY-MM-DD)
         - Gender
         - Address
         - Phone number
@@ -574,7 +592,7 @@ class MedicalCodingAgent:
         - Billing Provider Name
         - Billing Provider Address
         - Billing Provider Phone
-        - Service Date
+        - Service Date (Format as YYYY-MM-DD)
         - Prior Authorization
         
         Format your response as JSON with keys: name, dob, gender, address, phone, insurance, policy, group, provider_name, provider_npi, facility_name, facility_address, billing_name, billing_address, billing_phone, service_date, prior_auth.
@@ -584,13 +602,9 @@ class MedicalCodingAgent:
         patient_info_response = self.generate_llm_response(patient_info_prompt, quiet=True)
         
         try:
-            # Find JSON in the response
-            json_pattern = r'\{.*\}'
-            json_match = re.search(json_pattern, patient_info_response, re.DOTALL)
+            extracted_info = self.extract_json_from_response(patient_info_response)
             
-            if json_match:
-                json_str = json_match.group(0)
-                extracted_info = json.loads(json_str)
+            if extracted_info:
                 
                 # Update patient info with extracted data
                 for key, value in extracted_info.items():
@@ -789,7 +803,7 @@ class MedicalCodingAgent:
             Extract patient information and medical details from the provided text. Look for:
             1. Patient Information:
                - Full name
-               - Date of birth
+               - Date of birth (Format as YYYY-MM-DD)
                - Gender
                - Address
                - Phone number
@@ -798,6 +812,13 @@ class MedicalCodingAgent:
                - Group number
                - Provider Name
                - Provider NPI
+               - Facility Name
+               - Facility Address
+               - Billing Provider Name
+               - Billing Provider Address
+               - Billing Provider Phone
+               - Service Date (Format as YYYY-MM-DD)
+               - Prior Authorization
                - Facility Name
                - Facility Address
                - Billing Provider Name

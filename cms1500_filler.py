@@ -1,6 +1,7 @@
 import os
 import re
 from PyPDF2 import PdfReader, PdfWriter
+import PyPDF2.generic
 from datetime import datetime
 
 class CMS1500Filler:
@@ -42,12 +43,14 @@ class CMS1500Filler:
 
         # DOB
         dob = patient_info.get('dob', '')
+        # Try YYYY-MM-DD
         match_ymd = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', dob)
         if match_ymd:
             data['birth_yy'] = match_ymd.group(1)[-2:]
             data['birth_mm'] = f"{int(match_ymd.group(2)):02d}"
             data['birth_dd'] = f"{int(match_ymd.group(3)):02d}"
         else:
+            # Try MM/DD/YYYY
             match_mdy = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', dob)
             if match_mdy:
                 data['birth_mm'] = f"{int(match_mdy.group(1)):02d}"
@@ -129,12 +132,18 @@ class CMS1500Filler:
         service_date = patient_info.get('service_date', '')
         s_mm, s_dd, s_yy = f"{today.month:02d}", f"{today.day:02d}", f"{today.year % 100:02d}"
         if service_date:
-            smatch = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', service_date)
-            if smatch:
-                s_mm = f"{int(smatch.group(1)):02d}"
-                s_dd = f"{int(smatch.group(2)):02d}"
-                year = smatch.group(3)
-                s_yy = year[-2:] if len(year) >= 2 else year
+            smatch_ymd = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', service_date)
+            if smatch_ymd:
+                s_mm = f"{int(smatch_ymd.group(2)):02d}"
+                s_dd = f"{int(smatch_ymd.group(3)):02d}"
+                s_yy = smatch_ymd.group(1)[-2:]
+            else:
+                smatch = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', service_date)
+                if smatch:
+                    s_mm = f"{int(smatch.group(1)):02d}"
+                    s_dd = f"{int(smatch.group(2)):02d}"
+                    year = smatch.group(3)
+                    s_yy = year[-2:] if len(year) >= 2 else year
 
         for i, code_info in enumerate(cpt4_codes):
             if i >= 6:
@@ -170,6 +179,10 @@ class CMS1500Filler:
 
         writer.add_page(page)
         writer.update_page_form_field_values(writer.pages[0], data)
+        
+        # Force PDF viewers to generate appearance streams for form fields
+        if hasattr(writer, 'set_need_appearances_writer'):
+            writer.set_need_appearances_writer()
 
         with open(output_path, "wb") as output_stream:
             writer.write(output_stream)

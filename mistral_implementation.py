@@ -34,7 +34,11 @@ class MistralImplementation(LLMInterface):
             messages = list(conversation_history)
             # If a specific prompt is provided, prepend it as a system message
             if specific_prompt:
-                messages.insert(0, {"role": "system", "content": specific_prompt})
+                # Ensure we don't have multiple system messages (Mistral API requirement)
+                if messages and messages[0].get("role") == "system":
+                    messages[0] = {"role": "system", "content": specific_prompt}
+                else:
+                    messages.insert(0, {"role": "system", "content": specific_prompt})
 
             # Use the Mistral client to generate a response
             chat_response = self.client.chat.complete(

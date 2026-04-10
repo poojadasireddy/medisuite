@@ -41,6 +41,11 @@ def get_agent():
     session_id = session['session_id']
     
     if session_id not in agent_sessions:
+        # Prevent memory leak by removing oldest session if limit reached
+        if len(agent_sessions) >= 50:
+            oldest_key = next(iter(agent_sessions))
+            del agent_sessions[oldest_key]
+            
         # Initialize LLM
         # Try to get API key from environment, fallback to dummy for testing
         api_key = os.getenv('MISTRAL_API_KEY', '').strip()
@@ -57,8 +62,8 @@ def get_agent():
         def output_callback(message):
             output_buffer.append(message)
             
-        tesseract_path = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-        poppler_path = r'C:\Program Files\poppler-24.08.0\Library\bin'
+        tesseract_path = os.getenv('TESSERACT_PATH', r'C:\Program Files\Tesseract-OCR\tesseract.exe')
+        poppler_path = os.getenv('POPPLER_PATH', r'C:\Program Files\poppler-24.08.0\Library\bin')
         
         agent = MedicalCodingAgent(
             llm=llm, 

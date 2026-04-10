@@ -341,7 +341,7 @@
 
             <!-- Welcome Banner -->
             <div
-                class="bg-gradient-to-r from-slate-800 to-slate-800/50 rounded-2xl shadow-lg border border-slate-700 p-8 mb-8 flex flex-col md:flex-row justify-between items-center md:items-start relative overflow-hidden">
+                class="bg-gradient-to-r from-slate-800 to-slate-800/50 rounded-2xl shadow-xl border border-slate-700 p-10 lg:p-12 mb-8 flex flex-col md:flex-row justify-between items-center relative overflow-hidden">
                 <!-- Decorative background elements -->
                 <div
                     class="absolute -top-24 -left-24 w-64 h-64 bg-brand-500/10 rounded-full blur-3xl rounded-full pointer-events-none">
@@ -350,26 +350,28 @@
                     class="absolute -bottom-24 -right-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl rounded-full pointer-events-none">
                 </div>
 
-                <div class="relative z-1 space-y-3 mb-6 md:mb-0 max-w-xl">
-                    <h1 class="text-3xl font-bold text-slate-100">Welcome back, Dr. Ayush</h1>
-                    <p class="text-slate-500 text-lg">Ready to process your medical claims and ICD-10 codes today?</p>
+                <div class="relative z-1 space-y-4 mb-8 md:mb-0 max-w-2xl">
+                    <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-100 tracking-tight">Welcome back, Dr.
+                        Ayush</h1>
+                    <p class="text-slate-400 text-sm font-medium">Ready to process your medical claims and ICD-10 codes
+                        today?</p>
                 </div>
 
-                <div class="relative z-10 flex flex-col sm:flex-row gap-4 w-full md:w-auto mt-2">
+                <div class="relative z-10 flex flex-col sm:flex-row items-center gap-5 w-full md:w-auto">
                     <button
-                        class="bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md flex items-center justify-center gap-2 transition-all border border-brand-500 hover:scale-[1.02]"><i
-                            class="fa-solid fa-plus-circle text-lg"></i> Start New Claim</button>
+                        class="bg-brand-600 hover:bg-brand-500 text-white px-8 py-4 rounded-xl text-base font-bold shadow-lg flex items-center justify-center gap-3 transition-all border border-brand-500 hover:scale-[1.03]"><i
+                            class="fa-solid fa-plus-circle text-xl"></i> Start New Claim</button>
                     <button onclick="document.getElementById('file-upload').click()"
-                        class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-6 py-3 rounded-xl text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"><i
-                            class="fa-solid fa-file-arrow-up text-lg"></i> Upload Document</button>
+                        class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-8 py-4 rounded-xl text-base font-bold shadow-md flex items-center justify-center gap-3 transition-all hover:scale-[1.03] hover:text-white"><i
+                            class="fa-solid fa-file-arrow-up text-xl"></i> Upload Document</button>
                 </div>
             </div>
 
             <!-- Stat Cards -->
-            <div class="flex mb-10">
+            <div class="flex flex-col md:flex-row gap-6 mb-10">
                 <!-- Card 1 -->
                 <div
-                    class="w-full md:w-80 bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    class="flex-1 bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
                     <div class="flex justify-between items-start mb-4">
                         <h3 class="text-slate-400 text-sm font-semibold">Total Claims Processed</h3>
                         <div
@@ -378,10 +380,25 @@
                         </div>
                     </div>
                     <div class="flex items-end gap-3 z-10">
-                        <h2 id="stat-total" class="text-4xl font-bold text-slate-100">1,248</h2>
+                        <h2 id="stat-total" class="text-4xl font-bold text-slate-100">--</h2>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div
+                    class="flex-1 bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-slate-400 text-sm font-semibold">Estimated Time Savings</h3>
+                        <div
+                            class="w-10 h-10 rounded-xl bg-emerald-900/40 text-emerald-400 flex items-center justify-center text-lg border border-emerald-800/50 shadow-inner z-10">
+                            <i class="fa-solid fa-clock text-sm text-emerald-500"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-end gap-3 z-10">
+                        <h2 id="stat-savings" class="text-4xl font-bold text-slate-100">--</h2>
                         <span
                             class="flex items-center gap-1 text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded text-xs font-bold border border-emerald-800/50 mb-1"><i
-                                class="fa-solid fa-arrow-trend-up"></i> 12%</span>
+                                class="fa-solid fa-arrow-trend-up"></i> Auto-coded</span>
                     </div>
                 </div>
             </div>
@@ -415,9 +432,14 @@
                 </div>
             </div>
 
-            <!-- Hide old chart but keep element so JS doesn't break -->
-            <div class="hidden">
-                <canvas id="diagnosesChart"></canvas>
+            <!-- Charts Section -->
+            <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col relative overflow-hidden mb-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold text-slate-200">Top Diagnoses</h2>
+                </div>
+                <div class="h-64 relative w-full">
+                    <canvas id="diagnosesChart"></canvas>
+                </div>
             </div>
         </main>
 
